@@ -31,7 +31,7 @@ def page():
     let queue = Promise.resolve();
     window.chrome={webview:{postMessage(message){
       queue=queue.then(()=>window.pywebview.api.send(message))
-        .catch(e=>window.__ztoast(String(e)));
+        .catch(e=>JSON.parse(message).cmd==="officialDownload"?window.__zdownloadError(e):window.__ztoast(String(e)));
     }}};
     </script>"""
     start = html.index('<section class="page" id="page-lan">')
@@ -176,7 +176,7 @@ class Session(Rooms):
                     self.selected = ""
                 result = f"{len(rows)} versions"
             elif action == "officialDownload":
-                version = self.selected
+                version = args.get("id",self.selected)
                 if not any(r["id"] == version for r in self.catalog):
                     raise ValueError("请选择版本 / Select a release")
                 root = self.home / "minecraft"
@@ -252,6 +252,11 @@ class Session(Rooms):
             if cmd == "publish":
                 self.publish(int(m["port"]))
                 return
+            if cmd == "officialDownload":
+                version = m.get("id")
+                if (not m.get("confirmed") or not version or version != self.selected or self.busy
+                        or not any(r["id"] == version for r in self.catalog)):
+                    raise ValueError("请选择可下载的版本，或等待当前任务完成 / Select an available version")
             if self.busy:
                 self.push()
                 self.notify(self.status)
@@ -358,10 +363,14 @@ class Bridge:
         self._session = session
 
     def send(self, raw):
+        message = json.loads(raw)
         try:
-            self._session.dispatch(json.loads(raw))
+            self._session.dispatch(message)
         except Exception as exc:
-            self._session.notify(str(exc))
+            if message.get("cmd") == "officialDownload":
+                self._session.window.evaluate_js("window.__zdownloadError(" + json.dumps(str(exc)) + ")")
+            else:
+                self._session.notify(str(exc))
 
 
 if __name__ == "__main__":

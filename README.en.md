@@ -1,4 +1,6 @@
-# ZLauncher 1.6.2
+# ZLauncher 1.6.3
+
+1.6.3 fixes the disabled Windows download button after selecting a release. Both platforms now ask you to confirm the version before downloading.
 
 In 1.6.2, the official version list scrolls independently of the download button. On Mac, downloads and instance creation now show a progress dialog with file counts or copied data. Cancellation may wait for the current file or loader step.
 

@@ -245,7 +245,7 @@ def offline_helper(root,game,version):
     if jar.is_file() and stamp.is_file() and hashlib.sha512(jar.read_bytes()).hexdigest()==stamp.read_text():
         return jar
     emit(status="正在从 Modrinth 获取 OfflineLAN…")
-    resp=requests.get("https://api.modrinth.com/v2/project/pimmstPB/version",params={"loaders":'["fabric"]',"game_versions":json.dumps([mc])},headers={"User-Agent":"ZLauncher/1.6.2"},timeout=15)
+    resp=requests.get("https://api.modrinth.com/v2/project/pimmstPB/version",params={"loaders":'["fabric"]',"game_versions":json.dumps([mc])},headers={"User-Agent":"ZLauncher/1.6.3"},timeout=15)
     resp.raise_for_status()
     for v in resp.json():
         if mc not in v["game_versions"] or "fabric" not in v["loaders"] or v["version_type"]!="release": continue

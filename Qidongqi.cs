@@ -14,8 +14,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using MessageBox = QidongqiPortable.LocalizedMessageBox;
 
-[assembly: System.Reflection.AssemblyVersion("1.6.2.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.6.2.0")]
+[assembly: System.Reflection.AssemblyVersion("1.6.3.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.6.3.0")]
 namespace QidongqiPortable
 {
     internal sealed class Settings
@@ -544,7 +544,7 @@ namespace QidongqiPortable
 
         public MainForm()
         {
-            Text = "Z启动器 · 离线版 1.6.2";
+            Text = "Z启动器 · 离线版 1.6.3";
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             ClientSize = new Size(1110, 700);
             FormBorderStyle = FormBorderStyle.FixedSingle;
@@ -1269,7 +1269,7 @@ namespace QidongqiPortable
             heading.Size = new Size(790, 36);
             tab.Controls.Add(heading);
             tab.Controls.Add(Label("版本信息", 36, 92, 780));
-            var version = Label("Z启动器 · 离线版 1.6.2", 36, 126, 790);
+            var version = Label("Z启动器 · 离线版 1.6.3", 36, 126, 790);
             version.Font = new Font("Microsoft YaHei UI", 11F, FontStyle.Bold);
             version.ForeColor = Ink;
             version.Size = new Size(790, 32);
@@ -1591,17 +1591,22 @@ namespace QidongqiPortable
             }
         }
 
-        private async Task DownloadOfficialVersion()
+        private async Task DownloadOfficialVersion(string requested = null)
         {
-            if (installingGamePackage || officialList.SelectedItems.Count == 0) return;
-            var version = officialList.SelectedItems[0].Tag as OfficialVersion;
-            if (version == null) return;
+            if (installingGamePackage || officialListLoading)
+            { Toast("请等待当前任务结束。"); return; }
+            var version = officialList.Items.Cast<ListViewItem>()
+                .Where(row => row.Selected)
+                .Select(row => row.Tag as OfficialVersion)
+                .FirstOrDefault(v => v != null && (requested == null || v.id == requested));
+            if (version == null)
+            { Toast("版本已变更，请重新选择。"); return; }
             if (localVersionIds.Contains(version.id))
             {
                 MessageBox.Show(this, "已有该版本资源，请勿重复下载。需要下载，请先删除 game-library 里的对应版本。", "官方版本");
                 return;
             }
-            if (MessageBox.Show(this, "从 Minecraft 官方下载 “" + version.id +
+            if (requested == null && MessageBox.Show(this, "从 Minecraft 官方下载 “" + version.id +
                 "” 的游戏本体、依赖和资源，保存为 game-library 中的完整 ZIP？\n下载量可能较大。",
                 "下载官方版本", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             OfficialDownloadResult downloaded = null;

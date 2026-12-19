@@ -33,6 +33,10 @@ namespace QidongqiPortable
             foreach (Control control in Controls) control.Visible = false;
             FormBorderStyle = FormBorderStyle.None;
             ClientSize = new Size(1366, 820);
+            // Hidden WinForms ListViews do not populate SelectedItems until
+            // their handles exist. Both lists still drive native selection events.
+            var versionsHandle = officialList.Handle;
+            var packagesHandle = packageList.Handle;
             web = new WebView2 { Dock = DockStyle.Fill };
             Controls.Add(web);
             web.BringToFront();
@@ -265,7 +269,12 @@ namespace QidongqiPortable
                         }
                         UpdateOfficialSelection();
                         break;
-                    case "officialDownload": await DownloadOfficialVersion(); break;
+                    case "officialDownload":
+                        var requested = ArgString(message, "id");
+                        if (String.IsNullOrWhiteSpace(requested) || !ArgBool(message, "confirmed"))
+                        { Toast("请重新选择版本并确认下载。"); break; }
+                        await DownloadOfficialVersion(requested);
+                        break;
                     case "contentTab":
                         var tabIndex = ArgInt(message, "tab", 2);
                         if (tabIndex >= 2 && tabIndex <= 5)
