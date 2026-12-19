@@ -1,5 +1,10 @@
 # ZLauncher 1.6.5
 
+> [!WARNING]
+> **LAN play between Windows and macOS may fail.** In testing, a Mac could not find a room hosted on Windows, even when the host’s LAN IPv4 address was entered manually. Hosting on a Mac also produced a server connection error.
+>
+> Cross-platform LAN play is still experimental. The cause is unconfirmed.
+
 1.6.5 lets you publish a running single-player world. Open to LAN, then enter the game port in ZLauncher. If discovery fails, search by the host LAN IPv4 address.
 
 In 1.6.2, the official version list scrolls independently of the download button. On Mac, downloads and instance creation now show a progress dialog with file counts or copied data. Cancellation may wait for the current file or loader step.
