@@ -5,7 +5,7 @@ if($LASTEXITCODE){throw 'ZIP error'}
 if($LASTEXITCODE){throw 'installer tests build error'}
 .\InstallerTests.exe
 if($LASTEXITCODE){throw 'installer test error'}
-& $compiler /nologo /target:winexe /win32icon:ZLauncher.ico '/out:./Z启动器-安装更新-1.6.1.exe' /resource:ZLauncherPayload.zip,ZLauncherPayload $refs Installer.cs
+& $compiler /nologo /target:winexe /win32icon:ZLauncher.ico '/out:./Z启动器-安装更新-1.6.2.exe' /resource:ZLauncherPayload.zip,ZLauncherPayload $refs Installer.cs
 if($LASTEXITCODE){throw 'installer build error'}
-Get-ChildItem '.' -Filter '*1.6.1*' | Select-Object Name,Length
+Get-ChildItem '.' -Filter '*1.6.2*' | Select-Object Name,Length
 

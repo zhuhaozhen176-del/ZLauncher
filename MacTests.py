@@ -53,6 +53,49 @@ class MacTests(unittest.TestCase):
                     self.assertEqual(install.call_args.args[3],loader)
                     self.assertTrue(Path(profile["gameDir"]).is_dir())
 
+    def test_progress(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home=Path(tmp)
+            app_session=app.Session(home)
+            app_session.window=Mock()
+            app_session.selected="1.20.1"
+            app_session.catalog=[dict(id="1.20.1")]
+            def start(action):
+                app_session.progress=app.Progress(app_session.window,"en",action,"1.20.1")
+                app_session.busy=True
+                app_session.window.evaluate_js.reset_mock()
+            def messages():
+                return [json.loads(c.args[0].split("(",1)[1][:-1])
+                        for c in app_session.window.evaluate_js.call_args_list
+                        if c.args[0].startswith("window.__ztask(")]
+            def install(version,root,callback):
+                v=root/"versions"/version
+                (v/(version+".json")).write_text('{"id":"1.20.1"}')
+                for phase in ["Download Libraries","Download Assets","Install java runtime"]:
+                    callback["setStatus"](phase)
+                    callback["setMax"](2)
+                    callback["setProgress"](3)
+                (v/(version+".jar")).write_bytes(b"test")
+            start("officialDownload")
+            with patch.object(app.mc.install,"install_minecraft_version",side_effect=install):
+                app_session.work("officialDownload")
+            self.assertEqual([m["percent"] for m in messages() if m["percent"] is not None],[25,75,98,99,100])
+            self.assertFalse(app_session.busy)
+            start("createInstance")
+            app_session.dispatch({"cmd":"cancelOp"})
+            app_session.work("createInstance",dict(parent=home/"instances"))
+            self.assertEqual(messages()[-1]["state"],"cancelled")
+            self.assertFalse(list((home/"instances").iterdir()))
+            start("createInstance")
+            app_session.work("createInstance",dict(parent=home/"instances"))
+            self.assertEqual(messages()[-1]["state"],"success")
+            self.assertIn(98,[m["percent"] for m in messages()])
+            start("officialDownload")
+            with patch.object(app.mc.install,"install_minecraft_version",side_effect=OSError("no network")):
+                app_session.work("officialDownload")
+            self.assertEqual(messages()[-1]["state"],"error")
+            self.assertNotIn(100,[m["percent"] for m in messages()])
+
     def test_profile(self):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)

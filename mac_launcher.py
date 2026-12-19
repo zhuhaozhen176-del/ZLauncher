@@ -13,6 +13,7 @@ import lan
 import install_loader
 from mac_instances import LOADERS, create, import_zip
 from mac_rooms import Rooms, interfaces
+from mac_progress import Progress, Cancelled
 
 HOME = Path.home() / "Library/Application Support/ZLauncher"
 UI = Path(__file__).with_name("ui.html")
@@ -87,6 +88,8 @@ class Session(Rooms):
         self.reset_loader()
         self.selected = self.query = self.status = ""
         self.busy = False
+        self.action = ""
+        self.progress = None
         self.lock = threading.RLock()
         self.scan()
 
@@ -105,11 +108,14 @@ class Session(Rooms):
         self.save()
 
     def scan(self):
-        self.local = [v["id"] for v in launcher.list_versions(self.home / "minecraft")]
+        library = self.home / "minecraft"
+        self.local = [v["id"] for v in launcher.list_versions(library)
+                      if not (library / "versions" / v["id"] / ".z-downloading").exists()]
         if self.pkg not in self.local:
             self.pkg = next(iter(self.local),"")
             self.reset_loader()
-        self.versions = [v["id"] for v in launcher.list_versions(Path(self.cfg["root"]))]
+        root = Path(self.cfg["root"])
+        self.versions = self.local if root == library else [v["id"] for v in launcher.list_versions(root)]
         if self.cfg["version"] not in self.versions:
             self.cfg["version"] = next(iter(self.versions), "")
 
@@ -144,7 +150,7 @@ class Session(Rooms):
                     content=[], maint={}, busy=self.busy, importStatus=self.status,
                     java="Minecraft Java Runtime · macOS",
                     official=dict(mode=self.mode, rows=rows, typeIdx=0, selId=self.selected,
-                                  loading=self.busy, dlEnabled=any(r["id"] == self.selected for r in rows),
+                                  loading=self.action=="officialLoad", dlEnabled=any(r["id"] == self.selected for r in rows),
                                   status=self.status or "Minecraft 1.18+ · Release"))
 
     def push(self):
@@ -155,6 +161,8 @@ class Session(Rooms):
 
     def work(self, action, args=None):
         args = args or {}
+        progress = self.progress
+        outcome = "success"
         try:
             c = self.cfg.copy()
             if action == "officialLoad":
@@ -172,7 +180,16 @@ class Session(Rooms):
                 if not any(r["id"] == version for r in self.catalog):
                     raise ValueError("请选择版本 / Select a release")
                 root = self.home / "minecraft"
-                mc.install.install_minecraft_version(version, root)
+                folder = root / "versions" / version
+                folder.mkdir(parents=True, exist_ok=True)
+                marker = folder / ".z-downloading"
+                if version not in self.local:
+                    marker.touch()
+                mc.install.install_minecraft_version(version, root, callback=progress.callbacks())
+                progress.commit()
+                if not (folder / (version + ".jar")).is_file() or not (folder / (version + ".json")).is_file():
+                    raise RuntimeError("缺少游戏文件 / Missing game files")
+                marker.unlink(missing_ok=True)
                 with self.lock:
                     self.cfg.update(root=str(root), version=version, game="")
                     self.mode = False
@@ -192,7 +209,7 @@ class Session(Rooms):
             elif action in ("createInstance","importPack"):
                 if action == "createInstance":
                     p = create(args["parent"], self.home/"minecraft", self.pkg, self.inst_name,
-                               LOADERS[self.loader],self.loader_version,self.api if self.checked else "")
+                               LOADERS[self.loader],self.loader_version,self.api if self.checked else "", progress=progress)
                 else:
                     p = import_zip(args["file"], args["parent"])
                 self.register(p)
@@ -202,18 +219,33 @@ class Session(Rooms):
                 result = f"找到房间 / Rooms: {len(self.rooms)}"
             else:
                 result = self.play(action,args)
+        except Cancelled:
+            outcome = "cancelled"
+            result = progress.tr("操作已取消。", "Operation cancelled.")
         except Exception as exc:
+            outcome = "error"
             result = (str(exc) or type(exc).__name__)[:300]
         with self.lock:
             self.status = result
             self.busy = False
-            self.push()
-            self.notify(result)
+            self.action = ""
+            self.progress = None
+            try:
+                self.push()
+            finally:
+                if progress:
+                    progress.finish(outcome, result)
+                else:
+                    self.notify(result)
 
     def dispatch(self, m):
         cmd = m["cmd"]
         c = self.cfg
         with self.lock:
+            if cmd == "cancelOp":
+                if self.progress:
+                    self.progress.cancel()
+                return
             if cmd == "stopRoom":
                 self.stop_room()
                 return
@@ -261,6 +293,10 @@ class Session(Rooms):
                 return
             if cmd in ("officialLoad","officialDownload","launch","createInstance","importPack",
                        "setLoader","host","join","scanLan","exportLan"):
+                if cmd in ("officialDownload", "createInstance"):
+                    name = self.selected if cmd == "officialDownload" else self.inst_name or self.pkg
+                    self.progress = Progress(self.window, c["lang"], cmd, name)
+                self.action = cmd
                 self.busy = True
                 self.status = "正在处理 / Working · " + cmd
                 self.push()
@@ -310,6 +346,7 @@ class Session(Rooms):
                 self.query = m["q"]
             elif cmd == "selectOfficial":
                 self.selected = m["id"]
+                self.status = ("Selected " if c["lang"]=="en" else "已选 ") + self.selected
             elif cmd.startswith("win:"):
                 return
             self.save()

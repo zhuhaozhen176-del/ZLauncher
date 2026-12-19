@@ -18,23 +18,47 @@ def profile(root, game, version, name, source):
     return dict(root=str(root), gameDir=str(game), version=version, name=name, source=source)
 
 
-def create(parent, source, version, name, loader, loader_version, api):
+def create(parent, source, version, name, loader, loader_version, api, progress=None):
     if not re.fullmatch(r"\d+(?:\.\d+){1,2}", version):
         raise ValueError("请选择已安装的原版游戏 / Select a vanilla release")
     parent.mkdir(parents=True, exist_ok=True)
+    if any(parent.resolve().is_relative_to((source / folder).resolve()) for folder in ("assets","libraries")):
+        raise ValueError("请选择游戏资源目录之外的位置 / Choose a destination outside game resources")
     dest = parent / ("game-" + uuid.uuid4().hex[:12])
     with tempfile.TemporaryDirectory(dir=parent) as temp:
         stage = Path(temp) / "stage"
         root, game = stage / ".minecraft", stage / "game"
         game.mkdir(parents=True)
+        if progress:
+            progress.show(progress.tr("正在统计实例文件…", "Counting files…"))
+        files = []
         for folder in ("assets", "libraries"):
-            shutil.copytree(source / folder, root / folder)
-        for suffix in (".jar", ".json"):
-            file = Path("versions", version, version + suffix)
-            (root / file).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(source / file, root / file)
+            (root / folder).mkdir(parents=True)
+            for path in lan.walk(source, source / folder):
+                if progress:
+                    progress.check()
+                files.append(path)
+        files.extend(source / "versions" / version / (version + suffix) for suffix in (".jar", ".json"))
+        total = sum(p.stat().st_size for p in files)
+        done = 0
+        for path in files:
+            if progress:
+                progress.check()
+            target = root / path.relative_to(source)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, target)
+            done += path.stat().st_size
+            if progress:
+                label = progress.tr("复制游戏文件", "Copying game files")
+                progress.show(f"{label} · {done / 1048576:.1f} / {total / 1048576:.1f} MB",
+                              min(98, (80 if loader else 98) * done // max(1,total)), throttle=done!=total)
         if loader:
+            if progress:
+                progress.check()
+                progress.show(progress.tr("正在安装加载器", "Installing loader") + f" · {loader} {loader_version}")
             version = install_loader.install(root, game, version, loader, loader_version, api)["version"]
+        if progress:
+            progress.commit()
         stage.rename(dest)
     return profile(dest / ".minecraft", dest / "game", version, name or version, loader or "Minecraft")
 

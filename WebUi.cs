@@ -126,7 +126,13 @@ namespace QidongqiPortable
             try { message = json.Deserialize<Dictionary<string, object>>(args.TryGetWebMessageAsString()); }
             catch { return; }
             if (message == null) return;
+            // Return from WebView2 before opening a native modal dialog.
             var cmd = ArgString(message, "cmd");
+            if (cmd == "officialDownload" || cmd == "createInstance")
+            {
+                await Task.Yield();
+                if (IsDisposed || !Enabled) return;
+            }
             try
             {
                 switch (cmd)

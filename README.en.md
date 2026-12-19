@@ -1,4 +1,6 @@
-# ZLauncher 1.6.1
+# ZLauncher 1.6.2
+
+In 1.6.2, the official version list scrolls independently of the download button. On Mac, downloads and instance creation now show a progress dialog with file counts or copied data. Cancellation may wait for the current file or loader step.
 
 [简体中文](README.md) · [Detailed guide and release history in Chinese](README-先读我.md)
 
@@ -45,7 +47,7 @@ Start a manual build under [Actions](../../actions/workflows/mac.yml). Select `m
 
 In Library, fetch official releases and install a release from 1.18 onward. Return to Launch and enter a nickname. Alternatively, choose a trusted Mac game folder containing versions, assets and libraries. Use a new world for testing. Versions under the same root share saves. The default root is `~/Library/Application Support/ZLauncher/minecraft`. Windows native libraries cannot be reused directly.
 
-In 1.6.1, select a local release and Fabric (optional Fabric API), Forge or NeoForge in Library. Pick a destination to create an isolated instance. Import trusted full ZIPs, Modrinth packs or self-contained manifest packs from Launch. Online manifests requiring a CurseForge key are still unsupported. DLL and rendering mod warnings are advisory.
+In 1.6.2, select a local release and Fabric (optional Fabric API), Forge or NeoForge in Library. Pick a destination to create an isolated instance. Import trusted full ZIPs, Modrinth packs or self-contained manifest packs from Launch. Online manifests requiring a CurseForge key are still unsupported. DLL and rendering mod warnings are advisory.
 
 Use LAN to host, then open a single-player world to LAN. Publish the game port manually if needed. Guests search, check the code, confirm trust and pick a destination to install and launch. Allow local network access. Java and platform libraries may need internet access. Exit the world to end play after stopping file sharing.
 
