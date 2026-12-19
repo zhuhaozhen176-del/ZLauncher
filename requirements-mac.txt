@@ -1,0 +1,5 @@
+minecraft-launcher-lib==8.0
+psutil>=6,<8
+pywebview>=6,<7
+pyinstaller>=6.15,<7
+pillow>=11,<14

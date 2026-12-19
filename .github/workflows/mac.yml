@@ -1,0 +1,42 @@
+name: ZLauncher macOS Preview
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: 'Mac CPU (Intel = macos-15-intel, Apple Silicon = macos-15)'
+        type: choice
+        options: [macos-15-intel, macos-15]
+        default: macos-15-intel
+permissions:
+  contents: read
+concurrency:
+  group: mac-preview
+  cancel-in-progress: false
+jobs:
+  package:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install dependencies
+        run: python -m pip install -r requirements-mac.txt
+      - name: Test and package
+        run: |
+          python MacTests.py
+          python -m PyInstaller --noconfirm --windowed --onedir --name ZLauncher --osx-bundle-identifier com.zlauncher.preview --icon ZLauncher.png --add-data 'ui.html:.' --hidden-import webview.platforms.cocoa --collect-data webview mac_launcher.py
+          dist/ZLauncher.app/Contents/MacOS/ZLauncher --smoke
+          mkdir image && mv dist/ZLauncher.app image/
+          hdiutil create -volname ZLauncher -srcfolder image -format UDZO ZLauncher-$(uname -m).dmg
+          hdiutil verify ZLauncher-$(uname -m).dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZLauncher-${{ inputs.runner }}
+          path: ZLauncher-*.dmg
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0

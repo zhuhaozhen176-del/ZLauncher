@@ -164,7 +164,19 @@ def launch(root: Path, version: str, username: str, memory_mb: int,
         raise LaunchError(f"游戏根目录不存在：{root}")
     major = selected_java_major(root, version)
     try:
-        java = ensure_java(BASE, major)
+        if sys.platform == "darwin":
+            from minecraft_launcher_lib import runtime
+            component = read_version(root, version).get("javaVersion", {}).get("component", "")
+            if not re.fullmatch(r"[a-z0-9][a-z0-9-]+", component):
+                raise LaunchError("缺少有效的 macOS Java 组件名称")
+            java = runtime.get_executable_path(component, root)
+            if not java:
+                runtime.install_jvm_runtime(component, root)
+                java = runtime.get_executable_path(component, root)
+            if not java or not os.access(java, os.X_OK):
+                raise LaunchError("无法运行 macOS Java")
+        else:
+            java = ensure_java(BASE, major)
     except Exception as error:
         raise LaunchError("准备 Java " + str(major) + " 失败：" + str(error)) from error
     isolated = root / "versions" / version
@@ -172,7 +184,8 @@ def launch(root: Path, version: str, username: str, memory_mb: int,
                 isolated if (isolated / "mods").is_dir() or (isolated / "saves").is_dir() else root)
     if not game_dir.is_dir():
         raise LaunchError(f"实例游戏目录不存在：{game_dir}")
-    natives_dir = BASE / "cache" / "natives" / version
+    cache_home = Path.home() / "Library/Caches/ZLauncher" if sys.platform == "darwin" else BASE
+    natives_dir = cache_home / "cache" / "natives" / version
     natives_dir.mkdir(parents=True, exist_ok=True)
     options = {
         "username": username,
@@ -195,6 +208,8 @@ def launch(root: Path, version: str, username: str, memory_mb: int,
             raise LaunchError("未找到联机辅助组件")
         options["jvmArguments"].append("-Dfabric.addMods=" + str(helper))
     command = minecraft_launcher_lib.command.get_minecraft_command(version, root, options)
+    if sys.platform == "darwin" and "-XstartOnFirstThread" not in command:
+        command.insert(1, "-XstartOnFirstThread")
     if lan:
         from lan import base_version
         import ipaddress
