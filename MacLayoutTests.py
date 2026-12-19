@@ -11,7 +11,8 @@ import traceback
 import webview
 from mac_launcher import Bridge, Session, page
 
-client = b"ZLauncher offline integration test\n" * 512
+client = b"ZLauncher offline integration test\n" * 8192
+resumed = threading.Event()
 received = threading.Event()
 release = threading.Event()
 
@@ -22,12 +23,21 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
             return
         received.set()
-        self.send_response(200)
-        self.send_header("Content-Length", str(len(client)))
+        if not self.headers.get("Range"):
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(client)))
+            self.end_headers()
+            self.wfile.write(client[:65536])
+            return
+        assert self.headers["Range"] == "bytes=65536-"
+        resumed.set()
+        self.send_response(206)
+        self.send_header("Content-Range", f"bytes 65536-{len(client)-1}/{len(client)}")
+        self.send_header("Content-Length", str(len(client)-65536))
         self.end_headers()
-        self.wfile.write(client[:1024])
+        self.wfile.write(client[65536:66560])
         release.wait(10)
-        self.wfile.write(client[1024:])
+        self.wfile.write(client[66560:])
 
 
 def run(session, results):
@@ -55,12 +65,13 @@ def run(session, results):
         js("document.getElementById('offDownloadBtn').click();document.getElementById('downloadConfirm').click()")
         assert received.wait(10), session.status
         wait("document.getElementById('taskCancel').offsetHeight > 0 && !document.getElementById('taskCancel').disabled")
+        assert resumed.wait(10), session.status
         release.set()
         wait("document.getElementById('taskClose').offsetHeight > 0")
         assert js("document.getElementById('taskPercent').textContent") == "100%", session.status
         assert (session.home/"minecraft/versions/1.20.1/1.20.1.jar").read_bytes() == client
         js("document.getElementById('taskClose').click()")
-        print("PASS WKWebView click, cancel, confirm, HTTP transfer, modal progress and file verification")
+        print("PASS WKWebView click, cancel, confirm, interrupted HTTP transfer and Range resume, modal progress and file verification")
         js("window.testState=" + json.dumps(session.state()))
         results.append(js(Path("LibraryLayoutTests.js").read_text(encoding="utf-8")))
     except Exception:

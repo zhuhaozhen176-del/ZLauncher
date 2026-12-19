@@ -13,6 +13,7 @@ import lan
 import install_loader
 from mac_instances import LOADERS, create, import_zip
 from mac_rooms import Rooms, interfaces
+from mac_download import install_official
 from mac_progress import Progress, Cancelled
 
 HOME = Path.home() / "Library/Application Support/ZLauncher"
@@ -20,7 +21,7 @@ UI = Path(__file__).with_name("ui.html")
 
 
 def page():
-    html = UI.read_text(encoding="utf-8")
+    html = UI.read_text(encoding="utf-8").replace("1.6.3", "1.6.4")
     style = """<style>
     .tb-ctrl,.inst-del,#instMemBtn,#instResBtn,
     [data-page=manage],.lib-head,
@@ -185,7 +186,14 @@ class Session(Rooms):
                 marker = folder / ".z-downloading"
                 if version not in self.local:
                     marker.touch()
-                mc.install.install_minecraft_version(version, root, callback=progress.callbacks())
+                    # Older builds wrote interrupted metadata straight to the final path.
+                    metadata = folder / (version + ".json")
+                    if metadata.is_file():
+                        try:
+                            json.loads(metadata.read_text("utf-8"))
+                        except (ValueError, UnicodeError):
+                            metadata.replace(metadata.with_suffix(".json.incomplete"))
+                install_official(version, root, progress)
                 progress.commit()
                 if not (folder / (version + ".jar")).is_file() or not (folder / (version + ".json")).is_file():
                     raise RuntimeError("缺少游戏文件 / Missing game files")
