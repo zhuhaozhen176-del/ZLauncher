@@ -86,8 +86,7 @@ def install_required_game(root: Path, temporary: Path, minecraft: dict) -> str:
                 game_version, str(root), callback=callback), "Minecraft 安装")
         if loader_name:
             print(f"安装 {loader_name} {loader_version}", flush=True)
-            major = launcher.selected_java_major(root, game_version)
-            java = launcher.ensure_java(launcher.BASE, major)
+            java = launcher.resolve_java(root, game_version)
             mod_loader = minecraft_launcher_lib.mod_loader.get_mod_loader(loader_name)
             launch_version = install_mrpack.retry_network_install(
                 lambda: mod_loader.install(game_version, str(root), loader_version=loader_version,

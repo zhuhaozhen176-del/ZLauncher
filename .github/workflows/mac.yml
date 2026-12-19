@@ -1,4 +1,4 @@
-name: ZLauncher macOS Preview
+name: ZLauncher macOS 1.6.1
 on:
   workflow_dispatch:
     inputs:
@@ -28,14 +28,20 @@ jobs:
       - name: Test and package
         run: |
           python MacTests.py
-          python -m PyInstaller --noconfirm --windowed --onedir --name ZLauncher --osx-bundle-identifier com.zlauncher.preview --icon ZLauncher.png --add-data 'ui.html:.' --hidden-import webview.platforms.cocoa --collect-data webview mac_launcher.py
+          python -m PyInstaller --noconfirm --windowed --onedir --name ZLauncher --osx-bundle-identifier com.zlauncher.preview --icon ZLauncher.png --add-data 'ui.html:.' --hidden-import webview.platforms.cocoa --collect-data minecraft_launcher_lib --collect-data webview mac_launcher.py
+          plist=dist/ZLauncher.app/Contents/Info.plist
+          plutil -replace CFBundleShortVersionString -string 1.6.1 "$plist"
+          plutil -replace CFBundleVersion -string 1.6.1 "$plist"
+          plutil -replace NSLocalNetworkUsageDescription -string "Discover nearby ZLauncher rooms and transfer Minecraft packs." "$plist"
+          codesign --force --deep --sign - dist/ZLauncher.app
+          codesign --verify --deep dist/ZLauncher.app
           dist/ZLauncher.app/Contents/MacOS/ZLauncher --smoke
           mkdir image && mv dist/ZLauncher.app image/
-          hdiutil create -volname ZLauncher -srcfolder image -format UDZO ZLauncher-$(uname -m).dmg
-          hdiutil verify ZLauncher-$(uname -m).dmg
+          hdiutil create -volname ZLauncher -srcfolder image -format UDZO ZLauncher-1.6.1-$(uname -m).dmg
+          hdiutil verify ZLauncher-1.6.1-$(uname -m).dmg
       - uses: actions/upload-artifact@v4
         with:
-          name: ZLauncher-${{ inputs.runner }}
+          name: ZLauncher-1.6.1-${{ inputs.runner }}
           path: ZLauncher-*.dmg
           if-no-files-found: error
           retention-days: 2

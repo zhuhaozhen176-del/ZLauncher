@@ -2,6 +2,8 @@
 import hashlib, ipaddress, json, os, re, shutil, socket, sys, threading, time, zipfile
 from pathlib import Path
 BASE = Path(__file__).resolve().parent
+if sys.platform == "darwin":
+    BASE = Path.home() / "Library/Caches/ZLauncher"
 CACHE = BASE / "lan-packs"
 PORT = 38461
 LIMIT = 20 * 1024**3
@@ -74,7 +76,7 @@ def mods(game):
     return signature([(p.relative_to(game).as_posix(),sha(p)) for p in walk(game,game/"mods") if p.suffix.lower()==".jar"])
 def prepare(root,game,version):
     mc=base_version(root,version)
-    CACHE.mkdir(exist_ok=True)
+    CACHE.mkdir(exist_ok=True, parents=True)
     key=signature([str(root.resolve()),str(game.resolve()),version])
     meta=CACHE/(key+".json")
     emit(status="正在检查游戏文件和模组 SHA-256…")
@@ -124,12 +126,13 @@ def valid(r):
             0<=r["count"]<=200000 and len(r["version"])<=160 and
             re.fullmatch(r"[\w\u3400-\u9fff]{1,16}",r["player"]) and re.fullmatch(r"[0-9.]{3,16}",r["mc"]) and
             re.fullmatch("[0-9a-f]{32}",r["ticket"]))
-def serve(room,nets):
+def serve(room,nets,stop=None,ready=None):
+    standalone = stop is None
     path=Path(room.pop("path"))
     if path.parent.resolve()!=CACHE.resolve() or not valid(room): raise ValueError("联机包信息无效")
     room={k:room[k] for k in ("player","mc","version","digest","modhash","length","count","port","ticket")}
     packet=b"ZLAN1 "+json.dumps(room,ensure_ascii=False).encode()
-    stop=threading.Event()
+    stop=stop or threading.Event()
     def watch():
         os.read(0,1)
         stop.set()
@@ -155,8 +158,10 @@ def serve(room,nets):
         tcp.bind(("",PORT))
         tcp.listen(5)
         tcp.settimeout(.5)
-        threading.Thread(target=watch,daemon=True).start()
+        if standalone: threading.Thread(target=watch,daemon=True).start()
+        udp.settimeout(.5)
         threading.Thread(target=discovery,daemon=True).start()
+        if ready: ready()
         emit(ready=True)
         while not stop.is_set():
             try: conn,peer=tcp.accept()
@@ -190,7 +195,8 @@ def scan(nets,target):
                         rooms[ip]={k:r[k] for k in ("player","mc","version","digest","modhash","length","count","port","ticket")}
                         rooms[ip]["ip"]=ip
                 except (OSError,ValueError,KeyError,TypeError,RecursionError): pass
-        emit(rooms=list(rooms.values()))
+        if __name__=="__main__": emit(rooms=list(rooms.values()))
+        return list(rooms.values())
     finally:
         for s in clients: s.close()
 def fetch(r,nets,folder):
@@ -239,7 +245,7 @@ def offline_helper(root,game,version):
     if jar.is_file() and stamp.is_file() and hashlib.sha512(jar.read_bytes()).hexdigest()==stamp.read_text():
         return jar
     emit(status="正在从 Modrinth 获取 OfflineLAN…")
-    resp=requests.get("https://api.modrinth.com/v2/project/pimmstPB/version",params={"loaders":'["fabric"]',"game_versions":json.dumps([mc])},headers={"User-Agent":"ZLauncher/1.6.0"},timeout=15)
+    resp=requests.get("https://api.modrinth.com/v2/project/pimmstPB/version",params={"loaders":'["fabric"]',"game_versions":json.dumps([mc])},headers={"User-Agent":"ZLauncher/1.6.1"},timeout=15)
     resp.raise_for_status()
     for v in resp.json():
         if mc not in v["game_versions"] or "fabric" not in v["loaders"] or v["version_type"]!="release": continue

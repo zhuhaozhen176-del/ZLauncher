@@ -10,6 +10,8 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
+[assembly: System.Reflection.AssemblyVersion("1.6.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.6.1.0")]
 namespace ZLauncherSetup
 {
     internal static class InstallerEngine
@@ -210,14 +212,14 @@ namespace ZLauncherSetup
 
         public InstallerForm()
         {
-            Text = "Z启动器 1.6.0 安装与更新";
+            Text = "Z启动器 1.6.1 安装与更新";
             Font = new Font("Microsoft YaHei UI", 9F);
             BackColor = Color.White;
             ClientSize = new Size(590, 360);
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
-            Controls.Add(new Label { Text = "Z启动器 1.6.0", Font = new Font(Font.FontFamily, 17F, FontStyle.Bold), ForeColor = Color.FromArgb(19, 105, 199), Location = new Point(24, 18), Size = new Size(520, 42) });
+            Controls.Add(new Label { Text = "Z启动器 1.6.1", Font = new Font(Font.FontFamily, 17F, FontStyle.Bold), ForeColor = Color.FromArgb(19, 105, 199), Location = new Point(24, 18), Size = new Size(520, 42) });
             Controls.Add(new Label { Text = "选择安装方式。更新会保留原有游戏实例、存档、资源和设置。", Location = new Point(25, 65), Size = new Size(530, 30) });
             fresh.Text = "全新安装（在选择的位置创建“Z启动器”文件夹）";
             fresh.Location = new Point(28, 104);
@@ -301,7 +303,7 @@ namespace ZLauncherSetup
                 launch.Visible = true;
                 run.Text = "完成";
                 run.Enabled = true;
-                MessageBox.Show(this, "安装完成。\n位置：" + root + "\n原有数据已保留。", "Z启动器 1.6.0");
+                MessageBox.Show(this, "安装完成。\n位置：" + root + "\n原有数据已保留。", "Z启动器 1.6.1");
             }
             catch (Exception error)
             {

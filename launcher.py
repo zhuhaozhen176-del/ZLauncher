@@ -148,9 +148,53 @@ def verify_local_files(root: Path, version: str, command: list[str]) -> None:
         )
 
 
+def resolve_java(root, version):
+    if sys.platform == "darwin":
+        from minecraft_launcher_lib import runtime
+        from lan import chain
+        component = next((j["component"] for _, data in chain(root, version)
+                          if (j := data.get("javaVersion", {})).get("component")), "")
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]+", component):
+            raise LaunchError("缺少有效的 macOS Java 组件名称")
+        java = runtime.get_executable_path(component, root)
+        if not java:
+            runtime.install_jvm_runtime(component, root)
+            java = runtime.get_executable_path(component, root)
+        if not java or not os.access(java, os.X_OK):
+            raise LaunchError("无法运行 macOS Java")
+    else:
+        java = ensure_java(BASE, selected_java_major(root, version))
+    return java
+
+
+def ensure_platform_files(root, version):
+    """Only fetch hash-pinned, missing official libraries for this platform."""
+    from minecraft_launcher_lib._helper import parse_rule_list
+    from minecraft_launcher_lib.natives import get_natives
+    from reliable_download import fetch
+    from lan import chain
+    for _, data in chain(root, version):
+        for lib in data.get("libraries", []):
+            if "rules" in lib and not parse_rule_list(lib["rules"], {}):
+                continue
+            downloads = lib.get("downloads", {})
+            native = get_natives(lib) if "natives" in lib else ""
+            for item in (downloads.get("artifact"), downloads.get("classifiers", {}).get(native)):
+                if not item:
+                    continue
+                rel, digest = item.get("path", ""), item.get("sha1", "")
+                if not re.fullmatch(r"[a-zA-Z0-9_+./-]+", rel) or ".." in rel or rel.startswith("/"):
+                    continue
+                target = root / "libraries" / rel
+                if target.exists() or not target.resolve().is_relative_to((root / "libraries").resolve()):
+                    continue
+                if item.get("url") == "https://libraries.minecraft.net/" + rel and re.fullmatch("[0-9a-f]{40}", digest):
+                    fetch(item["url"], target, {"sha1": digest}, expected_size=item.get("size"))
+
+
 def launch(root: Path, version: str, username: str, memory_mb: int,
            width: int | None = None, height: int | None = None,
-           game_directory: Path | None = None, lan=None, lan_helper=False) -> int:
+           game_directory: Path | None = None, lan=None, lan_helper=False, on_line=None) -> int:
     if not NAME_PATTERN.fullmatch(username):
         raise LaunchError("玩家 ID 须为 1–16 位英文字母、常用汉字或数字，不能包含其他符号。")
     if not 1024 <= memory_mb <= 65536:
@@ -164,19 +208,7 @@ def launch(root: Path, version: str, username: str, memory_mb: int,
         raise LaunchError(f"游戏根目录不存在：{root}")
     major = selected_java_major(root, version)
     try:
-        if sys.platform == "darwin":
-            from minecraft_launcher_lib import runtime
-            component = read_version(root, version).get("javaVersion", {}).get("component", "")
-            if not re.fullmatch(r"[a-z0-9][a-z0-9-]+", component):
-                raise LaunchError("缺少有效的 macOS Java 组件名称")
-            java = runtime.get_executable_path(component, root)
-            if not java:
-                runtime.install_jvm_runtime(component, root)
-                java = runtime.get_executable_path(component, root)
-            if not java or not os.access(java, os.X_OK):
-                raise LaunchError("无法运行 macOS Java")
-        else:
-            java = ensure_java(BASE, major)
+        java = resolve_java(root, version)
     except Exception as error:
         raise LaunchError("准备 Java " + str(major) + " 失败：" + str(error)) from error
     isolated = root / "versions" / version
@@ -194,7 +226,7 @@ def launch(root: Path, version: str, username: str, memory_mb: int,
         "executablePath": str(java),
         "jvmArguments": ["-Xms512M", f"-Xmx{memory_mb}M"],
         "launcherName": "ZLauncherOffline",
-        "launcherVersion": "1.6.0",
+        "launcherVersion": "1.6.1",
         "gameDirectory": str(game_dir),
         "nativesDirectory": str(natives_dir),
     }
@@ -203,10 +235,12 @@ def launch(root: Path, version: str, username: str, memory_mb: int,
                         "resolutionWidth": str(width), "resolutionHeight": str(height)})
     if lan_helper:
         from lan import base_version
-        helper = BASE / "cache" / "lan-helper" / base_version(root, version) / "offlinelan.jar"
+        helper = cache_home / "cache" / "lan-helper" / base_version(root, version) / "offlinelan.jar"
         if not helper.is_file():
             raise LaunchError("未找到联机辅助组件")
         options["jvmArguments"].append("-Dfabric.addMods=" + str(helper))
+    if sys.platform == "darwin" or lan or (root / ".zlan-package").is_file():
+        ensure_platform_files(root, version)
     command = minecraft_launcher_lib.command.get_minecraft_command(version, root, options)
     if sys.platform == "darwin" and "-XstartOnFirstThread" not in command:
         command.insert(1, "-XstartOnFirstThread")
@@ -225,6 +259,13 @@ def launch(root: Path, version: str, username: str, memory_mb: int,
     print(f"正在从本地启动 {version}；Java {major}；游戏目录 {game_dir}", flush=True)
     print("此模式没有微软登录令牌，不能进入要求正版验证的服务器。", flush=True)
     minecraft_launcher_lib.natives.extract_natives(version, root, natives_dir)
+    if on_line:
+        with subprocess.Popen(command, cwd=game_dir, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              text=True, errors="replace") as proc:
+            for line in proc.stdout:
+                print(line, end="")
+                on_line(line)
+            return proc.wait()
     return subprocess.call(command, cwd=game_dir)
 
 

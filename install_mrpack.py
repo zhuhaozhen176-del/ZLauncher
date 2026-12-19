@@ -451,8 +451,7 @@ def install(archive_path: Path, parent: Path) -> dict:
                     print(f"安装 {loader_ids[requested]} {loader_version}", flush=True)
                     sys.path.insert(0, str(Path(__file__).resolve().parent))
                     import launcher
-                    major = launcher.selected_java_major(root, minecraft)
-                    java = launcher.ensure_java(launcher.BASE, major)
+                    java = launcher.resolve_java(root, minecraft)
                     mod_loader = minecraft_launcher_lib.mod_loader.get_mod_loader(loader_ids[requested])
                     launch_version = retry_network_install(
                         lambda: mod_loader.install(minecraft, str(root), loader_version=loader_version,

@@ -1,4 +1,4 @@
-# Z 启动器 · ZLauncher 1.6.0
+# Z 启动器 · ZLauncher 1.6.1
 
 [English](README.en.md) · [详细使用说明与版本记录](README-先读我.md)
 
@@ -45,4 +45,8 @@ python -m pip install -r requirements.txt --target payload/python/Lib/site-packa
 
 在「资源库」获取官方列表，选择 1.18 及以上的正式版安装，完成后返回「启动」填写昵称。也可以浏览已有的可信 Mac 游戏目录，选择包含 versions、assets、libraries 的那一层。请先用新游戏测试，避免打开重要存档。默认目录为 `~/Library/Application Support/ZLauncher/minecraft`，同一游戏目录下的版本共享存档。Windows 的原生库不能直接用于 Mac。
 
-此版先验证原版安装与本地启动，暂未接入加载器安装、ZIP 导入、独立实例管理和局域网。开发环境使用 Python 3.13，安装 `requirements-mac.txt` 后运行 `python mac_launcher.py`。测试命令为 `python MacTests.py`，测试会模拟 Java 进程，不能替代实机进入世界测试。
+1.6.1 在「资源库 → 本机资源」中提供 Fabric（可选 Fabric API）、Forge、NeoForge 版本选择。选择保存目录后创建独立实例。启动页可以导入完整 ZIP、Modrinth 包和本地自带文件的 manifest 包。需要 CurseForge 密钥的在线清单仍不支持。请仅导入可信来源。启动前会提示部分含 DLL 或渲染相关的模组，提示仅供参考。
+
+房主在「联机」中创建并启动，在单人世界对局域网开放。若未识别端口可手动发布。好友搜索房间，核对校验码，信任后选择安装位置并自动启动。请允许局域网访问。首次部署可能需要联网下载 Java 和对应平台的官方库。停止共享后还需要退出世界。
+
+开发环境使用 Python 3.13，安装 `requirements-mac.txt` 后运行 `python mac_launcher.py`。测试命令为 `python MacTests.py`，测试会模拟 Java 进程，不能替代实机进入世界测试。

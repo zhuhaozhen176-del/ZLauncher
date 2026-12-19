@@ -229,8 +229,7 @@ def install(root: Path, game: Path, minecraft: str, loader: str,
     else:
         mod_loader = minecraft_launcher_lib.mod_loader.get_mod_loader(loader)
 
-    major = launcher.selected_java_major(root, minecraft)
-    java = launcher.ensure_java(launcher.BASE, major)
+    java = launcher.resolve_java(root, minecraft)
     callback = {"setStatus": lambda message: print(message, flush=True)}
     installer_temp = root.parent / "loader-installer-temp"
     with install_mrpack.use_instance_tempdir(installer_temp), \

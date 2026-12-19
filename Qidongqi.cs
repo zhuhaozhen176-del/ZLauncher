@@ -14,6 +14,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using MessageBox = QidongqiPortable.LocalizedMessageBox;
 
+[assembly: System.Reflection.AssemblyVersion("1.6.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.6.1.0")]
 namespace QidongqiPortable
 {
     internal sealed class Settings
@@ -542,7 +544,7 @@ namespace QidongqiPortable
 
         public MainForm()
         {
-            Text = "Z启动器 · 离线版 1.6.0";
+            Text = "Z启动器 · 离线版 1.6.1";
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             ClientSize = new Size(1110, 700);
             FormBorderStyle = FormBorderStyle.FixedSingle;
@@ -1267,7 +1269,7 @@ namespace QidongqiPortable
             heading.Size = new Size(790, 36);
             tab.Controls.Add(heading);
             tab.Controls.Add(Label("版本信息", 36, 92, 780));
-            var version = Label("Z启动器 · 离线版 1.6.0", 36, 126, 790);
+            var version = Label("Z启动器 · 离线版 1.6.1", 36, 126, 790);
             version.Font = new Font("Microsoft YaHei UI", 11F, FontStyle.Bold);
             version.ForeColor = Ink;
             version.Size = new Size(790, 32);

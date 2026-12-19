@@ -9,6 +9,10 @@ import tempfile
 import minecraft_launcher_lib as mc
 import psutil
 import launcher
+import lan
+import install_loader
+from mac_instances import LOADERS, create, import_zip
+from mac_rooms import Rooms, interfaces
 
 HOME = Path.home() / "Library/Application Support/ZLauncher"
 UI = Path(__file__).with_name("ui.html")
@@ -17,9 +21,9 @@ UI = Path(__file__).with_name("ui.html")
 def page():
     html = UI.read_text(encoding="utf-8")
     style = """<style>
-    .tb-ctrl,.inst-del,#importPackBtn,#instMemBtn,#instResBtn,
-    [data-page=manage],[data-page=lan],.lib-head,#libSeg,#libLocal,
-    #offType,#browseDefLocBtn,#cancelOpBtn {display:none!important}
+    .tb-ctrl,.inst-del,#instMemBtn,#instResBtn,
+    [data-page=manage],.lib-head,
+    #offType,#cancelOpBtn {display:none!important}
     body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
     </style>"""
     bridge = """<script>
@@ -29,12 +33,42 @@ def page():
         .catch(e=>window.__ztoast(String(e)));
     }}};
     </script>"""
+    start = html.index('<section class="page" id="page-lan">')
+    end = html.index('</section>',start)
+    html = html[:start] + """<section class="page" id="page-lan">
+    <div class="two-col">
+    <div class="lan-col"><div class="sec-label"><b>HOST</b>创建房间 / Host</div>
+    <p>启动后在游戏内选择「对局域网开放」</p>
+    <label class="check"><input id="macHelper" type="checkbox"> OfflineLAN · Fabric + API</label>
+    <p><button class="btn primary" id="macHost">创建并启动 / Host</button>
+    <button class="btn" data-cmd="stopRoom">停止共享 / Stop</button></p>
+    <input id="macPort" type="number" placeholder="游戏端口 / Game port">
+    <button class="btn" id="macPublish">手动发布 / Share</button>
+    <p><button class="btn" data-cmd="exportLan">导出联机包 / Export ZIP</button></p></div>
+    <div class="lan-col"><div class="sec-label"><b>JOIN</b>加入房间 / Join</div>
+    <input id="macIP" placeholder="房主 IPv4（可选）">
+    <button class="btn" id="macSearch">搜索 / Search</button>
+    <p id="macRooms"></p></div></div>
+    <div class="pad"><p id="macStatus"></p><p>仅信任熟悉的房主，加入前核对校验码。共享期间同子网设备可接收模组和配置。离线身份受游戏验证限制。</p></div>""" + html[end:]
+    html = html.replace("把完整游戏 ZIP 放进 game-library 文件夹，或切到官方版本联网下载", "请从官方版本下载，或在启动页导入整合包")
+    html = html.replace('游戏ZIP</th>', 'Minecraft</th>').replace('ZIP大小</th>', '类型</th>')
+    html = html.replace('  send("ready");', """  $("macHost").onclick=()=>send("host",{helper:$("macHelper").checked});
+  $("macSearch").onclick=()=>send("scanLan",{target:$("macIP").value.trim()});
+  $("macPublish").onclick=()=>send("publish",{port:+$("macPort").value});
+  send("ready");""").replace("    S=s;", """    S=s;
+    $("macStatus").textContent=s.importStatus;
+    $("macRooms").textContent="";
+    s.rooms.forEach((label,i)=>{
+      const btn=document.createElement("button");
+      btn.className="btn";btn.textContent=label;
+      btn.onclick=()=>send("join",{i:i});$("macRooms").appendChild(btn);
+    });""")
     return (html.replace("</head>", style + bridge + "</head>")
             .replace('send("ready");', 'window.addEventListener("pywebviewready",()=>send("ready"));')
             .replace("Windows x64", "macOS " + platform.machine() + " · Preview"))
 
 
-class Session:
+class Session(Rooms):
     def __init__(self, home):
         self.home = home
         self.home.mkdir(parents=True, exist_ok=True)
@@ -43,20 +77,45 @@ class Session:
                         memCustom=False, memMb=3072, customRes=False, width=1280, height=720)
         if self.file.exists():
             self.cfg.update(json.loads(self.file.read_text(encoding="utf-8")))
+        self.room_init()
+        self.saved = self.cfg.pop("instances", [])
+        self.cfg.setdefault("game","")
+        self.cfg.setdefault("instLoc", str(home / "instances"))
+        self.mode = True
+        self.pkg = self.inst_name = ""
         self.catalog = []
+        self.reset_loader()
         self.selected = self.query = self.status = ""
         self.busy = False
         self.lock = threading.RLock()
         self.scan()
 
+    def reset_loader(self, index=0):
+        self.loader = index
+        self.loader_versions = []
+        self.apis = []
+        self.loader_version = self.api = ""
+        self.checked = False
+
+    def register(self, p):
+        if p not in self.saved:
+            self.saved.append(p)
+        self.cfg.update(root=p["root"], game=p["gameDir"], version=p["version"])
+        self.scan()
+        self.save()
+
     def scan(self):
+        self.local = [v["id"] for v in launcher.list_versions(self.home / "minecraft")]
+        if self.pkg not in self.local:
+            self.pkg = next(iter(self.local),"")
+            self.reset_loader()
         self.versions = [v["id"] for v in launcher.list_versions(Path(self.cfg["root"]))]
         if self.cfg["version"] not in self.versions:
             self.cfg["version"] = next(iter(self.versions), "")
 
     def save(self):
         tmp = self.file.with_suffix(".tmp")
-        tmp.write_text(json.dumps(self.cfg, ensure_ascii=False), encoding="utf-8")
+        tmp.write_text(json.dumps(dict(self.cfg,instances=self.saved), ensure_ascii=False), encoding="utf-8")
         tmp.replace(self.file)
 
     def state(self):
@@ -67,14 +126,24 @@ class Session:
         mb = max(1024, min(limit, c["memMb"]))
         alloc = mb if c["memCustom"] else min(limit, 6144, max(1024, avail // 2))
         rows = [r for r in self.catalog if self.query.lower() in r["id"].lower()]
-        profiles = [dict(name=v, version=v, source="macOS") for v in self.versions]
-        return dict(**c, versions=self.versions, profiles=profiles,
-                    selIdx=self.versions.index(c["version"]) if c["version"] else -1,
+        self.profiles = self.saved + [dict(name=v, version=v, source="macOS",
+                    root=str(self.home/"minecraft"),gameDir="") for v in self.local]
+        if c["version"] and not any(p["root"]==c["root"] and p["version"]==c["version"] for p in self.profiles):
+            self.profiles.append(dict(name=c["version"],version=c["version"],root=c["root"],gameDir=c["game"],source="macOS"))
+        idx = next((i for i,p in enumerate(self.profiles) if p["root"]==c["root"] and p["version"]==c["version"]),-1)
+        return dict(**c, versions=self.versions, profiles=self.profiles, selIdx=idx,
+                    rooms=[r["player"]+" · "+r["mc"]+" · "+r["digest"][:10].upper() for r in self.rooms],
                     memTotal=total, memAvail=avail, memMax=limit, memAlloc=alloc,
-                    packages=[], pkgSel=-1, pkgVersions=[], instLoc=str(self.home / "minecraft"),
-                    loaderIdx=0, content=[], maint={}, busy=self.busy, importStatus=self.status,
+                    packages=[dict(file="Minecraft "+v, versions=v, valid=True,status="可创建 / Ready",size="macOS") for v in self.local],
+                    pkgSel=self.local.index(self.pkg) if self.pkg else -1, pkgVersions=self.local, pkgVersion=self.pkg,
+                    instName=self.inst_name or self.pkg, loaderIdx=self.loader, loaderVersions=self.loader_versions,
+                    loaderVersion=self.loader_version, loaderEnabled=bool(self.loader_versions),
+                    fabricChecked=self.checked, fabricEnabled=bool(self.apis),fabricVersions=self.apis, fabricVersion=self.api,
+                    createEnabled=bool(self.pkg and (not self.loader or self.loader_version)),
+                    pkgStatus=self.status or "选择原版和加载器 / Select game and loader",
+                    content=[], maint={}, busy=self.busy, importStatus=self.status,
                     java="Minecraft Java Runtime · macOS",
-                    official=dict(mode=True, rows=rows, typeIdx=0, selId=self.selected,
+                    official=dict(mode=self.mode, rows=rows, typeIdx=0, selId=self.selected,
                                   loading=self.busy, dlEnabled=any(r["id"] == self.selected for r in rows),
                                   status=self.status or "Minecraft 1.18+ · Release"))
 
@@ -84,7 +153,8 @@ class Session:
     def notify(self, text):
         self.window.evaluate_js("window.__ztoast(" + json.dumps(text) + ")")
 
-    def work(self, action):
+    def work(self, action, args=None):
+        args = args or {}
         try:
             c = self.cfg.copy()
             if action == "officialLoad":
@@ -104,17 +174,34 @@ class Session:
                 root = self.home / "minecraft"
                 mc.install.install_minecraft_version(version, root)
                 with self.lock:
-                    self.cfg.update(root=str(root), version=version)
+                    self.cfg.update(root=str(root), version=version, game="")
+                    self.mode = False
+                    self.pkg = version
+                    self.reset_loader()
                     self.scan()
                     self.save()
-                result = f"{version} 已安装，请返回启动页 / Installed. Open Launch."
+                result = f"{version} 已安装，可选加载器 / Installed. Choose a loader or launch."
+            elif action == "setLoader":
+                data = install_loader.list_versions(self.pkg, LOADERS[self.loader])
+                self.loader_versions = data["loader_versions"]
+                self.apis = data["fabric_api_versions"]
+                self.api = next(iter(self.apis), "")
+                self.checked = bool(self.api)
+                self.loader_version = next(iter(self.loader_versions), "")
+                result = self.loader_version or "无适配版本 / No compatible version"
+            elif action in ("createInstance","importPack"):
+                if action == "createInstance":
+                    p = create(args["parent"], self.home/"minecraft", self.pkg, self.inst_name,
+                               LOADERS[self.loader],self.loader_version,self.api if self.checked else "")
+                else:
+                    p = import_zip(args["file"], args["parent"])
+                self.register(p)
+                result = "已创建 / Installed · " + p["name"]
+            elif action == "scanLan":
+                self.rooms = lan.scan(interfaces(), args["target"])
+                result = f"找到房间 / Rooms: {len(self.rooms)}"
             else:
-                if c["version"] not in self.versions:
-                    raise ValueError("请先选择版本 / Select a version")
-                size = (c["width"], c["height"]) if c["customRes"] else (None, None)
-                code = launcher.launch(Path(c["root"]), c["version"], c["name"],
-                                       self.state()["memAlloc"], *size)
-                result = f"Minecraft exit: {code}"
+                result = self.play(action,args)
         except Exception as exc:
             result = (str(exc) or type(exc).__name__)[:300]
         with self.lock:
@@ -127,29 +214,88 @@ class Session:
         cmd = m["cmd"]
         c = self.cfg
         with self.lock:
+            if cmd == "stopRoom":
+                self.stop_room()
+                return
+            if cmd == "publish":
+                self.publish(int(m["port"]))
+                return
             if self.busy:
+                self.push()
                 self.notify(self.status)
                 return
-            if cmd in ("officialLoad", "officialDownload", "launch"):
-                self.busy = True
-                self.status = {"officialLoad":"获取版本列表 / Loading…",
-                               "officialDownload":"安装游戏和 Java / Installing…",
-                               "launch":"启动或运行中 / Starting or running…"}[cmd]
-                self.push()
-                threading.Thread(target=self.work, args=(cmd,), daemon=True).start()
+            if cmd == "setLoader":
+                if not self.pkg:
+                    self.notify("请选择本地版本 / Select a local version")
+                    return
+                self.reset_loader(m["i"])
+                if not self.loader:
+                    self.push()
+                    return
+            if cmd == "join" and not launcher.NAME_PATTERN.fullmatch(c["name"]):
+                self.notify("请先设置玩家名称 / Set your player name first")
                 return
-            if cmd == "browseRoot":
+            if cmd in ("importPack","join","createInstance","browseDefaultLocation","browseInstanceLocation"):
+                import webview
+                if cmd == "importPack":
+                    paths = self.window.create_file_dialog(webview.FileDialog.OPEN, file_types=("Minecraft (*.zip;*.mrpack)",))
+                    if not paths:
+                        return
+                    m["file"] = Path(paths[0])
+                if cmd == "join":
+                    room = self.rooms[m["i"]]
+                    if not self.window.create_confirmation_dialog("信任并加入 / Trust and join",
+                        room["player"]+" · "+room["version"]+" · "+room["digest"][:10].upper()+
+                        "\n核对校验码。将运行房主提供的代码。\nVerify this code. This runs the host’s code."):
+                        return
+                    m["room"] = room
+                initial = Path(c["instLoc"]).expanduser()
+                paths = self.window.create_file_dialog(webview.FileDialog.FOLDER,
+                            directory=str(initial if initial.is_dir() else self.home))
+                if not paths:
+                    return
+                c["instLoc"] = paths[0]
+                m["parent"] = Path(paths[0])
+            if cmd == "host" and not self.window.create_confirmation_dialog("共享 / Share",
+                    "同子网用户可下载模组和配置，请确认没有私人信息。\nShare mods and configs with this subnet?"):
+                return
+            if cmd in ("officialLoad","officialDownload","launch","createInstance","importPack",
+                       "setLoader","host","join","scanLan","exportLan"):
+                self.busy = True
+                self.status = "正在处理 / Working · " + cmd
+                self.push()
+                threading.Thread(target=self.work, args=(cmd,m), daemon=True).start()
+                return
+            if cmd in ("newGame","libMode"):
+                self.mode = m.get("official",True)
+            elif cmd in ("setPackageVersion","selectPackage"):
+                self.pkg = self.local[m["i"]] if cmd=="selectPackage" else m["v"]
+                self.inst_name = ""
+                self.reset_loader()
+            elif cmd == "setInstanceName":
+                self.inst_name = m["t"].strip()
+            elif cmd == "setInstanceLocation":
+                c["instLoc"] = m["t"]
+            elif cmd == "setLoaderVersion":
+                self.loader_version = m["v"]
+            elif cmd == "setFabricApi":
+                self.checked = m["on"]
+            elif cmd == "setFabricApiVersion":
+                self.api = m["v"]
+            elif cmd == "browseRoot":
                 import webview
                 paths = self.window.create_file_dialog(webview.FileDialog.FOLDER)
                 if paths:
-                    c["root"] = paths[0]
+                    c.update(root=paths[0],game="")
                     self.scan()
             elif cmd == "scanVersions":
                 self.scan()
             elif cmd == "setVersion" and m["v"] in self.versions:
                 c["version"] = m["v"]
             elif cmd == "selectProfile":
-                c["version"] = self.versions[m["i"]]
+                p = self.profiles[m["i"]]
+                c.update(root=p["root"], version=p["version"], game=p["gameDir"])
+                self.scan()
             elif cmd == "setName":
                 c["name"] = m["name"].strip()
             elif cmd == "setMemMode":
@@ -175,12 +321,17 @@ class Bridge:
         self._session = session
 
     def send(self, raw):
-        self._session.dispatch(json.loads(raw))
+        try:
+            self._session.dispatch(json.loads(raw))
+        except Exception as exc:
+            self._session.notify(str(exc))
 
 
 if __name__ == "__main__":
     import webview
     if "--smoke" in sys.argv:
+        from minecraft_launcher_lib._helper import get_user_agent
+        assert get_user_agent() and webview.FileDialog.FOLDER
         with tempfile.TemporaryDirectory() as d:
             session = Session(Path(d))
             assert "pywebviewready" in page() and session.state()["versions"] == []
