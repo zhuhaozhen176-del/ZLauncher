@@ -38,6 +38,15 @@ class MacTests(unittest.TestCase):
                 try:
                     self.assertTrue(ready.wait(5))
                     found = lan.scan(nets,"127.0.0.1")[0]
+                    # Suppress all UDP replies. The TCP query must yield the same room.
+                    def drop_udp(r,w,x,timeout):
+                        threading.Event().wait(timeout)
+                        return [],[],[]
+                    with patch("select.select",side_effect=drop_udp):
+                        fallback = lan.scan(nets,"127.0.0.1")[0]
+                    self.assertEqual(found, fallback)
+                    with self.assertRaises(ValueError):
+                        lan.scan(nets,"192.168.1.1")
                     file = lan.fetch(found,nets,home/"incoming")
                     imported = mac_instances.import_zip(file,home/"guest",found)
                     game = Path(imported["gameDir"])
@@ -96,6 +105,32 @@ class MacTests(unittest.TestCase):
             self.assertEqual(messages()[-1]["state"],"error")
             self.assertNotIn(100,[m["percent"] for m in messages()])
 
+    def test_live_game(self):
+        import socket, os, threading
+        with tempfile.TemporaryDirectory() as tmp, socket.socket() as listener:
+            listener.bind(("0.0.0.0",0))
+            listener.listen()
+            port = listener.getsockname()[1]
+            session = app.Session(Path(tmp))
+            session.window = Mock()
+            session.busy = True
+            proc = Mock(pid=os.getpid())
+            proc.poll.return_value = None
+            session.running = (proc,Path(tmp),Path(tmp),"1.20.1","Alex")
+            session.cfg["name"] = "Other"
+            self.assertTrue(session.listening(proc,port))
+            ready = threading.Event()
+            with patch("mac_rooms.lan.prepare",return_value={"digest":"a"*64}), patch.object(session,"publish",side_effect=lambda p: ready.set()) as publish:
+                session.dispatch(dict(cmd="publish",port=str(port)))
+                self.assertTrue(ready.wait(4))
+                publish.assert_called_once_with(port)
+                self.assertEqual(session.host["player"],"Alex")
+                session.game_line("Stopping server")
+                self.assertIsNone(session.host)
+                self.assertIsNotNone(session.running)
+                listener.close()
+                self.assertFalse(session.listening(proc,port))
+
     def test_profile(self):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
@@ -118,7 +153,10 @@ class MacTests(unittest.TestCase):
                  patch.object(app.mc.runtime, "get_executable_path", return_value=app.sys.executable), \
                  patch.object(app.mc.command, "get_minecraft_command", return_value=["java", "-cp", "", "main"]), \
                  patch.object(app.mc.natives, "extract_natives"), \
-                 patch.object(app.launcher.subprocess, "call", return_value=0) as call:
+                 patch.object(app.launcher.subprocess, "Popen") as call:
+                proc = call.return_value.__enter__.return_value
+                proc.stdout = []
+                proc.wait.return_value = 0
                 session.work("launch")
                 self.assertEqual(session.status, "Minecraft exit: 0")
                 self.assertIn("-XstartOnFirstThread", call.call_args.args[0])

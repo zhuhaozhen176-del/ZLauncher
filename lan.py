@@ -6,6 +6,8 @@ if sys.platform == "darwin":
     BASE = Path.home() / "Library/Caches/ZLauncher"
 CACHE = BASE / "lan-packs"
 PORT = 38461
+GROUP = "239.255.38.46"
+QUERY = b"ZLAN1?"
 LIMIT = 20 * 1024**3
 BLOCK = 1024**2
 FOLDERS = ("mods","config","defaultconfigs","kubejs","scripts","tacz","datapacks","global_packs","moonlight-global-datapacks","resourcepacks","shaderpacks","patchouli_books")
@@ -142,19 +144,38 @@ def serve(room,nets,stop=None,ready=None):
                 msg,peer=udp.recvfrom(128)
                 if msg==b"ZLAN1?" and local(peer[0],nets): udp.sendto(packet,peer)
             except OSError: pass
+    from contextlib import contextmanager
+    @contextmanager
+    def slots_guard(conn,slots):
+        try:
+            with conn:
+                yield
+        finally:
+            slots.release()
     def transfer(conn):
-        with conn:
+        with slots_guard(conn,slots):
             try:
                 conn.settimeout(15)
                 with conn.makefile("rb") as reader:
-                    if reader.read(32)!=room["ticket"].encode(): raise OSError("invalid ticket")
+                    prefix=reader.read(len(QUERY))
+                    if prefix==QUERY:
+                        conn.sendall(packet+b"\n")
+                        return
+                    if prefix+reader.read(32-len(QUERY))!=room["ticket"].encode(): raise OSError("invalid ticket")
                 with path.open("rb") as f:
                     while not stop.is_set() and (b:=f.read(BLOCK)): conn.sendall(b)
             except OSError: pass
-        slots.release()
     slots=threading.BoundedSemaphore(4)
     with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as udp,socket.socket() as tcp:
         udp.bind(("",PORT))
+        for n in nets:
+            try:
+                udp.setsockopt(socket.IPPROTO_IP,socket.IP_ADD_MEMBERSHIP,
+                               socket.inet_aton(GROUP)+socket.inet_aton(str(n.ip)))
+            except OSError:
+                pass
+        if sys.platform != "win32":
+            tcp.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
         tcp.bind(("",PORT))
         tcp.listen(5)
         tcp.settimeout(.5)
@@ -171,34 +192,79 @@ def serve(room,nets,stop=None,ready=None):
             else: conn.close()
 def scan(nets,target):
     import select
-    clients=[]
+    target=(target or "").strip()
+    if target:
+        addr=ipaddress.IPv4Address(target)
+        if addr.is_multicast or not any(addr in n.network and addr not in
+                (n.network.broadcast_address,n.network.network_address) for n in nets):
+            raise ValueError("请输入同一局域网内的房主 IPv4 / Enter the host LAN IPv4")
+    clients={}
     rooms={}
+    def accept(msg,ip):
+        if not msg.startswith(b"ZLAN1 ") or not local(ip,nets) or (target and ip!=target):
+            return
+        try:
+            r=json.loads(msg[6:])
+            if valid(r) and len(rooms)<64:
+                rooms[ip]={k:r[k] for k in ("player","mc","version","digest","modhash","length","count","port","ticket")}
+                rooms[ip]["ip"]=ip
+        except (ValueError,KeyError,TypeError,RecursionError):
+            pass
     try:
         for n in nets:
-            if target and ipaddress.IPv4Address(target) not in n.network: continue
+            if target and addr not in n.network:
+                continue
+            sock=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
             try:
-                s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
-                s.setsockopt(socket.SOL_SOCKET,socket.SO_BROADCAST,1)
-                s.bind((str(n.ip),0))
-                s.sendto(b"ZLAN1?",(target or str(n.network.broadcast_address),PORT))
-                clients.append(s)
-            except OSError: s.close()
-        if not clients: raise ValueError("请检查本机网络或输入同一子网内的房主 IPv4 地址")
-        until=time.monotonic()+1.6
-        while time.monotonic()<until:
-            for sock in select.select(clients,[],[],.2)[0]:
-                try:
-                    msg,(ip,port)=sock.recvfrom(2048)
-                    if port!=PORT or not msg.startswith(b"ZLAN1 ") or not local(ip,nets) or (target and ip!=target): continue
-                    r=json.loads(msg[6:])
-                    if valid(r) and len(rooms)<64:
-                        rooms[ip]={k:r[k] for k in ("player","mc","version","digest","modhash","length","count","port","ticket")}
-                        rooms[ip]["ip"]=ip
-                except (OSError,ValueError,KeyError,TypeError,RecursionError): pass
-        if __name__=="__main__": emit(rooms=list(rooms.values()))
+                sock.setsockopt(socket.SOL_SOCKET,socket.SO_BROADCAST,1)
+                sock.bind((str(n.ip),0))
+                clients[sock]=[target] if target else [str(n.network.broadcast_address),"255.255.255.255"]
+                if not target:
+                    sock.setsockopt(socket.IPPROTO_IP,socket.IP_MULTICAST_IF,socket.inet_aton(str(n.ip)))
+                    sock.setsockopt(socket.IPPROTO_IP,socket.IP_MULTICAST_TTL,1)
+                    clients[sock].append(GROUP)
+            except OSError:
+                if sock not in clients:
+                    sock.close()
+        sent=False
+        for delay in (.35,.55,.85):
+            for sock,addresses in clients.items():
+                for ip in addresses:
+                    try:
+                        sock.sendto(QUERY,(ip,PORT))
+                        sent=True
+                    except OSError:
+                        pass
+            end=time.monotonic()+delay
+            while clients and time.monotonic()<end and not (target and rooms):
+                for sock in select.select(list(clients),[],[],max(0,end-time.monotonic()))[0]:
+                    try:
+                        msg,(ip,port)=sock.recvfrom(2048)
+                        if port==PORT:
+                            accept(msg,ip)
+                    except OSError:
+                        pass
+            if target and rooms:
+                break
+        if target and not rooms:
+            # Same subnet only. Reuse the existing pack socket if UDP is filtered.
+            try:
+                with socket.create_connection((target,PORT),timeout=2) as conn:
+                    conn.sendall(QUERY)
+                    conn.shutdown(socket.SHUT_WR)
+                    with conn.makefile("rb") as stream:
+                        accept(stream.readline(2049),target)
+            except OSError:
+                pass
+        if not sent and not rooms:
+            raise ValueError("无法发送搜索请求，请检查本地网络权限 / Check local network access")
+        if __name__=="__main__":
+            emit(rooms=list(rooms.values()))
         return list(rooms.values())
     finally:
-        for s in clients: s.close()
+        for sock in clients:
+            sock.close()
+
 def fetch(r,nets,folder):
     if not valid(r) or not local(r["ip"],nets): raise ValueError("无效的房间信息")
     folder.mkdir(exist_ok=True,parents=True)
@@ -245,7 +311,7 @@ def offline_helper(root,game,version):
     if jar.is_file() and stamp.is_file() and hashlib.sha512(jar.read_bytes()).hexdigest()==stamp.read_text():
         return jar
     emit(status="正在从 Modrinth 获取 OfflineLAN…")
-    resp=requests.get("https://api.modrinth.com/v2/project/pimmstPB/version",params={"loaders":'["fabric"]',"game_versions":json.dumps([mc])},headers={"User-Agent":"ZLauncher/1.6.3"},timeout=15)
+    resp=requests.get("https://api.modrinth.com/v2/project/pimmstPB/version",params={"loaders":'["fabric"]',"game_versions":json.dumps([mc])},headers={"User-Agent":"ZLauncher/1.6.5"},timeout=15)
     resp.raise_for_status()
     for v in resp.json():
         if mc not in v["game_versions"] or "fabric" not in v["loaders"] or v["version_type"]!="release": continue

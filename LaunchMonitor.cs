@@ -106,6 +106,8 @@ namespace QidongqiPortable
         private int linesWritten;
         public event EventHandler GameFinished;
         public event Action<string> LanLine;
+        internal string LanGame, LanVersion, LanPlayer;
+        internal volatile int GamePid;
 
         public LaunchMonitorForm(string home, string gameDir, string gameVersion)
         {
@@ -226,6 +228,11 @@ namespace QidongqiPortable
         private void QueueLine(string line)
         {
             if (String.IsNullOrWhiteSpace(line)) return;
+            int pid;
+            if (GamePid==0 && line.StartsWith("ZGAME_PID ") && Int32.TryParse(line.Substring(10), out pid)) {
+                GamePid=pid;
+                return;
+            }
             var listen = LanLine;
             if (listen != null) listen(line);
             if (line.StartsWith("正在从本地启动 ", StringComparison.Ordinal) && IsHandleCreated && !IsDisposed)

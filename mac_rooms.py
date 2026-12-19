@@ -33,8 +33,15 @@ class Rooms:
         self.rooms = []
         self.host = None
         self.server = None
+        self.running = None
+        self.preparing = False
+        self.shared = ""
+        self.detected = 0
+        self.room_status = ""
+        self.search_status = ""
 
     def message(self, text):
+        self.room_status = text
         self.status = text
         self.push()
         self.notify(text)
@@ -42,25 +49,90 @@ class Rooms:
     def stop_room(self):
         self.stop.set()
         self.host = None
+        self.shared = ""
         self.message("已停止分发，请退出世界结束联机 / Sharing stopped")
+
+    @staticmethod
+    def listening(proc, port):
+        if proc.poll() is not None or not 1024 <= port <= 65535 or port == lan.PORT:
+            return False
+        try:
+            return any(a.status == psutil.CONN_LISTEN and a.laddr.port == port
+                       and a.laddr.ip not in ("127.0.0.1","::1")
+                       for a in psutil.Process(proc.pid).net_connections(kind="tcp"))
+        except psutil.Error:
+            import subprocess
+            result = subprocess.run(["/usr/sbin/lsof","-nP","-a","-p",str(proc.pid),
+                                     "-iTCP:"+str(port),"-sTCP:LISTEN","-Fn"],
+                                    capture_output=True, text=True, timeout=3)
+            return any(l.startswith("n") and l.endswith(":"+str(port)) and
+                       not l.startswith(("n127.","n[::1]")) for l in result.stdout.splitlines())
+
+    def attach_running(self, port):
+        current = self.running
+        if not current or self.preparing or self.shared:
+            raise ValueError("请先启动游戏，或停止已有共享 / Start a game or stop sharing first")
+        proc, root, game, version, player = current
+        if not self.listening(proc, port):
+            raise ValueError("此游戏未开放该端口，请检查游戏内提示 / Check the Open to LAN port")
+        self.preparing = True
+        self.room_status = "正在检查模组和联机包… / Checking pack…"
+        self.push()
+        def prepare():
+            try:
+                info = lan.prepare(root, game, version)
+                with self.lock:
+                    if self.running is not current or not self.listening(proc, port):
+                        raise ValueError("游戏端口已关闭 / Game port closed")
+                    self.host = dict(info, player=player, ticket=os.urandom(16).hex())
+                    self.publish(port)
+            except Exception as exc:
+                self.host = None
+                self.message(str(exc))
+            finally:
+                self.preparing = False
+                self.push()
+        threading.Thread(target=prepare,daemon=True).start()
 
     def publish(self, port):
         if not self.host or not 1024 <= port <= 65535:
             raise ValueError("请先创建房间并输入游戏端口 / Create a room first")
         if self.server and self.server.is_alive():
-            return
+            if not self.stop.is_set():
+                return
+            self.server.join(1)
+            if self.server.is_alive():
+                raise ValueError("正在关闭上一个房间，请稍后再试 / Previous room is closing")
+        current = self.running
+        if not current or not self.listening(current[0],port):
+            raise ValueError("请检查游戏端口 / Check game port")
         nets = interfaces()
         room = dict(self.host, port=port)
         stop = self.stop = threading.Event()
 
         def ready():
-            self.message("共享中 / Sharing · " + room["digest"][:10].upper() + " · " +
-                         " / ".join(str(n.ip) for n in nets))
+            if stop.is_set():
+                return
+            self.shared = " / ".join(f"{n.ip}:{port}" for n in nets)
+            self.message("共享中 / Sharing · " + room["digest"][:10].upper())
+            def watch():
+                while not stop.wait(2):
+                    try:
+                        if self.running is current and self.listening(current[0], port):
+                            continue
+                    except Exception:
+                        pass
+                    if self.stop is stop and not stop.is_set():
+                        self.stop_room()
+                    break
+            threading.Thread(target=watch,daemon=True).start()
 
         def serve():
             try:
                 lan.serve(room, nets, stop, ready)
             except Exception as e:
+                self.shared = ""
+                self.host = None
                 self.message(str(e))
             finally:
                 stop.set()
@@ -69,14 +141,21 @@ class Rooms:
         self.server.start()
 
     def game_line(self, line):
-        if not self.host or "[CHAT]" in line or len(line) > 2500:
+        if "[CHAT]" in line or len(line) > 2500:
             return
         match = re.search(r"(?:Started serving on (?:\S*:)?|Local game hosted on port |Started LAN server on port )(\d{4,5})\s*$", line)
         try:
             if match:
-                self.publish(int(match[1]))
+                self.detected = int(match[1])
+                self.push()
+                if self.host and not self.preparing:
+                    self.publish(self.detected)
             elif "Stopping server" in line or "Stopping singleplayer server" in line:
-                self.stop_room()
+                self.detected = 0
+                if self.host:
+                    self.stop_room()
+                else:
+                    self.push()
         except Exception as exc:
             self.message(str(exc))
 
@@ -126,12 +205,20 @@ class Rooms:
             self.host = dict(lan.prepare(root, game, version), player=c["name"], ticket=os.urandom(16).hex())
             self.message("请在游戏内对局域网开放 / Open to LAN · " + self.host["digest"][:10].upper())
         size = (c["width"], c["height"]) if c["customRes"] else (None, None)
+        def started(proc):
+            if not room:
+                self.running = (proc, root, game, version, c["name"])
+                self.room_status = "请在游戏内对局域网开放 / Open to LAN"
+                self.push()
         try:
             code = launcher.launch(root, version, c["name"], self.state()["memAlloc"], *size,
                                    game_directory=game, lan_helper=helper,
                                    lan=f"{room['ip']}:{room['port']}" if room else None,
-                                   on_line=self.game_line if cmd == "host" else None)
+                                   on_line=self.game_line, on_started=started)
             return f"Minecraft exit: {code}"
         finally:
+            self.running = None
+            self.detected = 0
+            self.room_status = ""
             if self.host:
                 self.stop_room()

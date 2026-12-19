@@ -73,6 +73,23 @@ def run(session, results):
         js("document.getElementById('taskClose').click()")
         print("PASS WKWebView click, cancel, confirm, interrupted HTTP transfer and Range resume, modal progress and file verification")
         js("window.testState=" + json.dumps(session.state()))
+        js("document.querySelector('[data-page=lan]').click()")
+        assert js("document.getElementById('macHost').offsetHeight>0")
+        js("""(function(){
+          const s=window.testState;
+          s.busy=true;s.lan.running='1.20.1';s.lan.port=49823;
+          s.rooms=[{player:'Host',ip:'192.168.1.12',port:50000,count:128,mc:'1.20.1',code:'ABCD012345'}];
+          window.__zstate(s);
+        })()""")
+        assert js("""(function(){
+          const el=id=>document.getElementById(id);
+          return el('macPort').value==='49823' && !el('macPublish').disabled &&
+            !el('macStart').offsetHeight && el('macRooms').firstChild.disabled &&
+            el('page-lan').scrollWidth<=el('page-lan').clientWidth+1 &&
+            el('macPublish').getBoundingClientRect().bottom<=innerHeight;
+        })()""")
+        print("PASS LAN host controls, port autofill, room list and small window")
+        js("window.testState=" + json.dumps(session.state()))
         results.append(js(Path("LibraryLayoutTests.js").read_text(encoding="utf-8")))
     except Exception:
         traceback.print_exc()

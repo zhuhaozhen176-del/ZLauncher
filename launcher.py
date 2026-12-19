@@ -194,7 +194,7 @@ def ensure_platform_files(root, version):
 
 def launch(root: Path, version: str, username: str, memory_mb: int,
            width: int | None = None, height: int | None = None,
-           game_directory: Path | None = None, lan=None, lan_helper=False, on_line=None) -> int:
+           game_directory: Path | None = None, lan=None, lan_helper=False, on_line=None, on_started=None) -> int:
     if not NAME_PATTERN.fullmatch(username):
         raise LaunchError("玩家 ID 须为 1–16 位英文字母、常用汉字或数字，不能包含其他符号。")
     if not 1024 <= memory_mb <= 65536:
@@ -226,7 +226,7 @@ def launch(root: Path, version: str, username: str, memory_mb: int,
         "executablePath": str(java),
         "jvmArguments": ["-Xms512M", f"-Xmx{memory_mb}M"],
         "launcherName": "ZLauncherOffline",
-        "launcherVersion": "1.6.3",
+        "launcherVersion": "1.6.5",
         "gameDirectory": str(game_dir),
         "nativesDirectory": str(natives_dir),
     }
@@ -262,11 +262,15 @@ def launch(root: Path, version: str, username: str, memory_mb: int,
     if on_line:
         with subprocess.Popen(command, cwd=game_dir, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               text=True, errors="replace") as proc:
+            if on_started:
+                on_started(proc)
             for line in proc.stdout:
                 print(line, end="")
                 on_line(line)
             return proc.wait()
-    return subprocess.call(command, cwd=game_dir)
+    with subprocess.Popen(command, cwd=game_dir) as proc:
+        print("ZGAME_PID " + str(proc.pid), flush=True)
+        return proc.wait()
 
 
 def main() -> int:

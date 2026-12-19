@@ -10,6 +10,7 @@ import minecraft_launcher_lib as mc
 import psutil
 import launcher
 import lan
+import mac_lan_ui
 import install_loader
 from mac_instances import LOADERS, create, import_zip
 from mac_rooms import Rooms, interfaces
@@ -21,7 +22,7 @@ UI = Path(__file__).with_name("ui.html")
 
 
 def page():
-    html = UI.read_text(encoding="utf-8").replace("1.6.3", "1.6.4")
+    html = UI.read_text(encoding="utf-8")
     style = """<style>
     .tb-ctrl,.inst-del,#instMemBtn,#instResBtn,
     [data-page=manage],.lib-head,
@@ -37,34 +38,11 @@ def page():
     </script>"""
     start = html.index('<section class="page" id="page-lan">')
     end = html.index('</section>',start)
-    html = html[:start] + """<section class="page" id="page-lan">
-    <div class="two-col">
-    <div class="lan-col"><div class="sec-label"><b>HOST</b>创建房间 / Host</div>
-    <p>启动后在游戏内选择「对局域网开放」</p>
-    <label class="check"><input id="macHelper" type="checkbox"> OfflineLAN · Fabric + API</label>
-    <p><button class="btn primary" id="macHost">创建并启动 / Host</button>
-    <button class="btn" data-cmd="stopRoom">停止共享 / Stop</button></p>
-    <input id="macPort" type="number" placeholder="游戏端口 / Game port">
-    <button class="btn" id="macPublish">手动发布 / Share</button>
-    <p><button class="btn" data-cmd="exportLan">导出联机包 / Export ZIP</button></p></div>
-    <div class="lan-col"><div class="sec-label"><b>JOIN</b>加入房间 / Join</div>
-    <input id="macIP" placeholder="房主 IPv4（可选）">
-    <button class="btn" id="macSearch">搜索 / Search</button>
-    <p id="macRooms"></p></div></div>
-    <div class="pad"><p id="macStatus"></p><p>仅信任熟悉的房主，加入前核对校验码。共享期间同子网设备可接收模组和配置。离线身份受游戏验证限制。</p></div>""" + html[end:]
+    html = html[:start] + mac_lan_ui.PAGE + html[end+len("</section>"):]
     html = html.replace("把完整游戏 ZIP 放进 game-library 文件夹，或切到官方版本联网下载", "请从官方版本下载，或在启动页导入整合包")
     html = html.replace('游戏ZIP</th>', 'Minecraft</th>').replace('ZIP大小</th>', '类型</th>')
-    html = html.replace('  send("ready");', """  $("macHost").onclick=()=>send("host",{helper:$("macHelper").checked});
-  $("macSearch").onclick=()=>send("scanLan",{target:$("macIP").value.trim()});
-  $("macPublish").onclick=()=>send("publish",{port:+$("macPort").value});
-  send("ready");""").replace("    S=s;", """    S=s;
-    $("macStatus").textContent=s.importStatus;
-    $("macRooms").textContent="";
-    s.rooms.forEach((label,i)=>{
-      const btn=document.createElement("button");
-      btn.className="btn";btn.textContent=label;
-      btn.onclick=()=>send("join",{i:i});$("macRooms").appendChild(btn);
-    });""")
+    html = html.replace('  send("ready");',mac_lan_ui.SCRIPT+'  send("ready");')
+    html = html.replace('    S=s;', '    S=s;renderRooms(s);')
     return (html.replace("</head>", style + bridge + "</head>")
             .replace('send("ready");', 'window.addEventListener("pywebviewready",()=>send("ready"));')
             .replace("Windows x64", "macOS " + platform.machine() + " · Preview"))
@@ -80,6 +58,7 @@ class Session(Rooms):
         if self.file.exists():
             self.cfg.update(json.loads(self.file.read_text(encoding="utf-8")))
         self.room_init()
+        self.searching = False
         self.saved = self.cfg.pop("instances", [])
         self.cfg.setdefault("game","")
         self.cfg.setdefault("instLoc", str(home / "instances"))
@@ -139,7 +118,11 @@ class Session(Rooms):
             self.profiles.append(dict(name=c["version"],version=c["version"],root=c["root"],gameDir=c["game"],source="macOS"))
         idx = next((i for i,p in enumerate(self.profiles) if p["root"]==c["root"] and p["version"]==c["version"]),-1)
         return dict(**c, versions=self.versions, profiles=self.profiles, selIdx=idx,
-                    rooms=[r["player"]+" · "+r["mc"]+" · "+r["digest"][:10].upper() for r in self.rooms],
+                    rooms=[dict(player=r["player"],mc=r["mc"],count=r["count"],ip=r["ip"],
+                                port=r["port"],code=r["digest"][:10].upper()) for r in self.rooms],
+                    lan=dict(running=self.running[3] if self.running else "", address=self.shared,
+                             status=self.room_status, port=self.detected, preparing=self.preparing,
+                             waiting=bool(self.host),search=self.search_status,searching=self.searching),
                     memTotal=total, memAvail=avail, memMax=limit, memAlloc=alloc,
                     packages=[dict(file="Minecraft "+v, versions=v, valid=True,status="可创建 / Ready",size="macOS") for v in self.local],
                     pkgSel=self.local.index(self.pkg) if self.pkg else -1, pkgVersions=self.local, pkgVersion=self.pkg,
@@ -222,9 +205,6 @@ class Session(Rooms):
                     p = import_zip(args["file"], args["parent"])
                 self.register(p)
                 result = "已创建 / Installed · " + p["name"]
-            elif action == "scanLan":
-                self.rooms = lan.scan(interfaces(), args["target"])
-                result = f"找到房间 / Rooms: {len(self.rooms)}"
             else:
                 result = self.play(action,args)
         except Cancelled:
@@ -257,8 +237,39 @@ class Session(Rooms):
             if cmd == "stopRoom":
                 self.stop_room()
                 return
+            if cmd == "scanLan":
+                if self.searching:
+                    return
+                self.searching = True
+                self.rooms = []
+                en = c["lang"] == "en"
+                self.search_status = "Searching…" if en else "正在搜索附近房间…"
+                self.push()
+                def search():
+                    try:
+                        found = lan.scan(interfaces(), m.get("target",""))
+                        self.rooms = found
+                        if found:
+                            self.search_status = ("Exit the game before joining." if en else "加入其他房间前请先关闭当前游戏。") if self.running else ("Verify the code before joining." if en else "请核对校验码后加入。")
+                        else:
+                            self.search_status = ("No rooms. Check Local Network access and the host firewall, or enter the host IPv4."
+                                if en else "未发现房间。请确认房主已发布，检查本地网络权限与房主防火墙，也可输入房主 IPv4 再搜索。")
+                    except Exception as exc:
+                        self.search_status = str(exc)
+                    finally:
+                        with self.lock:
+                            self.searching = False
+                            self.push()
+                threading.Thread(target=search,daemon=True).start()
+                return
             if cmd == "publish":
-                self.publish(int(m["port"]))
+                port = str(m.get("port",""))
+                if not port.isascii() or not port.isdigit() or not 1024 <= int(port) <= 65535:
+                    raise ValueError("请输入游戏端口 1024 – 65535 / Enter the game port")
+                if not self.host and not self.window.create_confirmation_dialog("共享 / Share",
+                        "同子网设备可下载游戏、模组和配置。确认共享？\nShare this game, mods and settings on your subnet?"):
+                    return
+                self.attach_running(int(port))
                 return
             if cmd == "officialDownload":
                 version = m.get("id")
@@ -289,6 +300,8 @@ class Session(Rooms):
                     m["file"] = Path(paths[0])
                 if cmd == "join":
                     room = self.rooms[m["i"]]
+                    if m.get("code") != room["digest"][:10].upper():
+                        raise ValueError("房间已变化 / Refresh rooms")
                     if not self.window.create_confirmation_dialog("信任并加入 / Trust and join",
                         room["player"]+" · "+room["version"]+" · "+room["digest"][:10].upper()+
                         "\n核对校验码。将运行房主提供的代码。\nVerify this code. This runs the host’s code."):
@@ -305,7 +318,7 @@ class Session(Rooms):
                     "同子网用户可下载模组和配置，请确认没有私人信息。\nShare mods and configs with this subnet?"):
                 return
             if cmd in ("officialLoad","officialDownload","launch","createInstance","importPack",
-                       "setLoader","host","join","scanLan","exportLan"):
+                       "setLoader","host","join","exportLan"):
                 if cmd in ("officialDownload", "createInstance"):
                     name = self.selected if cmd == "officialDownload" else self.inst_name or self.pkg
                     self.progress = Progress(self.window, c["lang"], cmd, name)

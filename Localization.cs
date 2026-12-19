@@ -25,7 +25,7 @@ namespace QidongqiPortable
             { "创建房间", "Host game" }, { "停止共享", "Stop sharing" }, { "搜索房间", "Find games" },
             { "信任并加入", "Trust & join" }, { "房主", "Host" }, { "校验码", "Fingerprint" },
             { "联机包", "LAN pack" }, { "Z启动器", "Z Launcher" }, { "Z启动器 · 离线版", "Z Launcher · Offline Edition" },
-            { "Z启动器 · 离线版 1.6.3", "Z Launcher · Offline Edition 1.6.3" },
+            { "Z启动器 · 离线版 1.6.5", "Z Launcher · Offline Edition 1.6.5" },
             { "轻量 · 本地实例 · 独立配置", "Lightweight · Local instances · Independent settings" },
             { "本地启动 · 离线身份\n联网仅用于安装", "Offline launch\nOnline only for installs" },
             { "▶  启动", "▶  Play" }, { "▦  游戏资源库", "▦  Library" },

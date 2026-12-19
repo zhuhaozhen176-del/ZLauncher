@@ -1,6 +1,7 @@
 ﻿using System;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Drawing;
 using System.Diagnostics;
 using System.Net;
@@ -69,6 +70,39 @@ internal sealed partial class MainForm {
             return result;
         }
     }
+    [DllImport("iphlpapi.dll")]
+    static extern uint GetExtendedTcpTable(IntPtr buffer,ref int size,bool order,int family,int kind,int reserved);
+    internal static bool GameOwnsPort(int pid,int port) {
+        if(pid<=0 || port<1024 || port>65535 || port==38461) return false;
+        foreach(int family in new[]{2,23}) {
+            int size=0;
+            GetExtendedTcpTable(IntPtr.Zero,ref size,false,family,3,0);
+            if(size<4) continue;
+            var buf=Marshal.AllocHGlobal(size);
+            try {
+                if(GetExtendedTcpTable(buf,ref size,false,family,3,0)!=0) continue;
+                // MIB_TCP[6]ROW_OWNER_PID: port bytes are in network order.
+                int stride=family==2?24:56, offset=family==2?8:20;
+                int count=Marshal.ReadInt32(buf);
+                for(int i=0;i<count && 4+(i+1)*stride<=size;i++) {
+                    int start=4+i*stride;
+                    if(Marshal.ReadInt32(buf,start+stride-4)!=pid) continue;
+                    int p=start+offset;
+                    if(Marshal.ReadByte(buf,p)*256+Marshal.ReadByte(buf,p+1)!=port) continue;
+                    if(family==2 && Marshal.ReadByte(buf,start+4)==127) continue;
+                    if(family==23 && Enumerable.Range(0,15).All(j=>Marshal.ReadByte(buf,start+j)==0) && Marshal.ReadByte(buf,start+15)==1) continue;
+                    return true;
+                }
+            } finally {Marshal.FreeHGlobal(buf);}
+        }
+        return false;
+    }
+    LaunchMonitorForm RunningLanGame(int port=0) {
+        var game=GameDirectory();
+        return activeLaunches.LastOrDefault(m=>m.LanGame!=null && m.LanVersion==SelectedVersion &&
+            String.Equals(m.LanGame,game,StringComparison.OrdinalIgnoreCase) &&
+            (port==0 || GameOwnsPort(m.GamePid,port)));
+    }
     void ShowLan() {
         if(installingGamePackage) return;
         using(var f=new Form {Text="局域网联机",Font=Font,BackColor=Canvas,ClientSize=new Size(800,563),
@@ -93,24 +127,41 @@ internal sealed partial class MainForm {
             join.Enabled=false;
             list.SelectedIndexChanged+=delegate {join.Enabled=list.SelectedItems.Count==1;};
             var helper=new CheckBox {Text="Fabric 房主临时加载 OfflineLAN（需 Fabric API，首次从 Modrinth 下载）",Location=new Point(24,501),Size=new Size(740,28)};
-            helper.Enabled=lanMonitor==null;
+            var running=RunningLanGame();
+            helper.Enabled=lanMonitor==null && running==null;
+            if(running!=null && lanMonitor==null)
+                lanState.Text="游戏正在运行。请在世界中对局域网开放，然后填写游戏显示的端口。";
             var manual=Button("填写游戏端口",607,64,168);
             manual.Visible=lanMonitor!=null && lanServer==null;
             if(manual.Visible) lanState.Width=562;
-            manual.Click+=delegate {
-                if(hostRoom==null) return;
+            EventHandler openPort=delegate {
+                if(hostRoom==null && running==null) return;
                 using(var d=new Form {Text="输入游戏中显示的局域网端口",ClientSize=new Size(370,116),StartPosition=FormStartPosition.CenterParent,Font=Font}) {
                     var input=new NumericUpDown{Minimum=1024,Maximum=65535,Value=25565,Location=new Point(24,29),Width=150};
                     var ok=Button("发布房间",203,24,140);ok.DialogResult=DialogResult.OK;
                     d.Controls.AddRange(new Control[]{input,ok});
-                    if(d.ShowDialog(f)==DialogResult.OK && hostRoom!=null) PublishLan(hostRoom,(int)input.Value);
+                    if(d.ShowDialog(f)!=DialogResult.OK) return;
+                    int port=(int)input.Value;
+                    var live=lanMonitor??RunningLanGame(port);
+                    if(live==null || !GameOwnsPort(live.GamePid,port)) {
+                        MessageBox.Show(f,"当前游戏未开放这个端口。请在单人世界对局域网开放，填写聊天栏中的端口。");return;
+                    }
+                    if(hostRoom!=null) {PublishLan(hostRoom,port);return;}
+                    if(MessageBox.Show(f,"同一子网的设备可以下载此实例的游戏、模组和配置。确认共享？","发布房间",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes) return;
+                    f.Close();
+                    PrepareLan(true,false,live,port);
                 }
             };
+            manual.Click+=openPort;
             f.Controls.AddRange(new Control[]{helper,manual,current,host,stop,lanState,note,search,ip,title,list,hint,trust,join});
             host.Enabled=lanMonitor==null && GameDirectory()!=null;
             stop.Enabled=lanMonitor!=null;
-            stop.Click+=delegate {StopLan();stop.Enabled=false;host.Enabled=GameDirectory()!=null;};
-            host.Click+=delegate {bool opt=helper.Checked; f.Close();PrepareLan(true,opt);};
+            stop.Click+=delegate {StopLan();f.Close();};
+            if(running!=null) host.Text="填写端口开房";
+            host.Click+=delegate {
+                if(running!=null) {openPort(host,EventArgs.Empty);return;}
+                bool opt=helper.Checked; f.Close();PrepareLan(true,opt);
+            };
             using(var cancel=new CancellationTokenSource()) {
                 search.Click+=async delegate {
                     search.Enabled=false; list.Items.Clear(); join.Enabled=false; hint.Text="正在搜索…";
@@ -134,11 +185,11 @@ internal sealed partial class MainForm {
             }
         }
     }
-    void PrepareLan(bool host,bool helper=false) {
+    void PrepareLan(bool host,bool helper=false,LaunchMonitorForm live=null,int port=0) {
         var game=GameDirectory();
         if(game==null || installingGamePackage || lanMonitor!=null) {MessageBox.Show(this,"请先选择有效实例并结束已有共享。");return;}
         if(host && Networks().Length==0){MessageBox.Show(this,"请先连接局域网。");return;}
-        if(host && !IsValidPlayerId(nameBox.Text) && !PromptForPlayerName()) return;
+        if(host && live==null && !IsValidPlayerId(nameBox.Text) && !PromptForPlayerName()) return;
         LanRoom room=null;
         using(var progress=new OperationProgressForm("导出联机整合包","","","",CancelCurrentOperation)) {
             progress.Run(this,async delegate {
@@ -154,6 +205,15 @@ internal sealed partial class MainForm {
         }
         if(!host) {Process.Start("explorer.exe","/select,\""+room.path+"\"");return;}
         room.player=nameBox.Text; room.ticket=Guid.NewGuid().ToString("N");
+        if(live!=null) {
+            if(!activeLaunches.Contains(live) || !GameOwnsPort(live.GamePid,port)) {
+                MessageBox.Show(this,"游戏端口已关闭，请重新对局域网开放。"); return;
+            }
+            room.player=live.LanPlayer;
+            AttachLan(live,room);
+            PublishLan(room,port);
+            return;
+        }
         StartGame(null,room);
     }
 
@@ -177,7 +237,7 @@ internal sealed partial class MainForm {
             bool ended=line.Contains("Stopping server") || line.Contains("Stopping singleplayer server");
             if(!m.Success && !ended) return;
             try {BeginInvoke((Action)(delegate {
-                if(lanMonitor!=monitor) return;
+                if(lanMonitor!=monitor || hostRoom!=room) return;
                 if(ended) {if(lanServer!=null) StopLan();return;}
                 PublishLan(room,Int32.Parse(m.Groups[1].Value));
             }));} catch(InvalidOperationException){}
@@ -188,7 +248,7 @@ internal sealed partial class MainForm {
         room.port=port;
         try {
             var nets=Networks();
-            if(!IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(e=>e.Port==port))
+            if(lanMonitor==null || !GameOwnsPort(lanMonitor.GamePid,port))
                 throw new IOException("游戏端口尚未开放。");
             var p=LanProcess(new {op="serve",room=room,nets=nets});
             lanServer=p;
@@ -202,7 +262,7 @@ internal sealed partial class MainForm {
             while(lanServer==p) {
                 await Task.Delay(1800);
                 if(lanServer!=p) return;
-                if(p.HasExited || !IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(e=>e.Port==port)) StopLan();
+                if(p.HasExited || lanMonitor==null || !GameOwnsPort(lanMonitor.GamePid,port)) StopLan();
             }
         } catch(Exception e) {if(hostRoom==room){StopLan();MessageBox.Show(this,"发布房间失败，请检查端口 38461 是否被占用。\n"+e.Message);}}
     }

@@ -1,6 +1,6 @@
-# ZLauncher 1.6.3
+# ZLauncher 1.6.5
 
-1.6.3 fixes the disabled Windows download button after selecting a release. Both platforms now ask you to confirm the version before downloading.
+1.6.5 lets you publish a running single-player world. Open to LAN, then enter the game port in ZLauncher. If discovery fails, search by the host LAN IPv4 address.
 
 In 1.6.2, the official version list scrolls independently of the download button. On Mac, downloads and instance creation now show a progress dialog with file counts or copied data. Cancellation may wait for the current file or loader step.
 
