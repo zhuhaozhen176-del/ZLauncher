@@ -25,7 +25,7 @@ Z 启动器是面向 Windows x64 的第三方 Minecraft Java 版启动器。把�
 
 ## 构建 Windows 版
 
-这是源码仓库，不包含游戏、个人数据、编译产物或运行环境。尚未移植到 macOS。
+这是源码仓库，不包含游戏、个人数据、编译产物或运行环境。macOS 预览版使用独立入口，见下文。
 
 1. 准备 PowerShell 7、Windows .NET Framework 4.x 的 64 位 C# 编译器和 WebView2 Runtime。从 Microsoft.Web.WebView2 SDK（本次使用 1.0.4370.26）将 .NET Framework 版 `Microsoft.Web.WebView2.Core.dll`、`Microsoft.Web.WebView2.WinForms.dll` 和 x64 的 `WebView2Loader.dll` 放在仓库根目录。
 2. 将 Windows x64 嵌入式 Python 3.13 解压到 `payload/python`。在 `python313._pth` 中保留原有路径，添加一行 `Lib\site-packages-313`，启用 `import site`。用系统 Python 3.13 在仓库根目录执行下列命令。
@@ -38,3 +38,11 @@ python -m pip install -r requirements.txt --target payload/python/Lib/site-packa
 运行 `payload/Start-Launcher.bat`。发布前请在干净的构建目录执行 `./publish.ps1`，它会在仓库根目录写入 ZIP 和安装程序。不要把私人文件放进打包目录。联机测试 `testlan.py` 依赖特定测试实例，路径由环境变量 `ZLAUNCHER_TEST_INSTANCE` 指定。
 
 本项目独立开发，与 Mojang 或 Microsoft 无官方关联。早期界面布局参考了龙腾猫跃的 Plain Craft Launcher（PCL）。
+
+## macOS 预览版
+
+从 [Actions](../../actions/workflows/mac.yml) 手动启动一次构建，Intel 选 `macos-15-intel`，Apple 芯片选 `macos-15`。每次只运行一台机器，最长 10 分钟，下载包保留 2 天。解压下载的 ZIP，打开 DMG，将 ZLauncher 拖入「应用程序」。测试版没有 Apple 开发者签名或公证，系统可能阻止打开。
+
+在「资源库」获取官方列表，选择 1.18 及以上的正式版安装，完成后返回「启动」填写昵称。也可以浏览已有的可信 Mac 游戏目录，选择包含 versions、assets、libraries 的那一层。请先用新游戏测试，避免打开重要存档。默认目录为 `~/Library/Application Support/ZLauncher/minecraft`，同一游戏目录下的版本共享存档。Windows 的原生库不能直接用于 Mac。
+
+此版先验证原版安装与本地启动，暂未接入加载器安装、ZIP 导入、独立实例管理和局域网。开发环境使用 Python 3.13，安装 `requirements-mac.txt` 后运行 `python mac_launcher.py`。测试命令为 `python MacTests.py`，测试会模拟 Java 进程，不能替代实机进入世界测试。

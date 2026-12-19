@@ -25,7 +25,7 @@ You can also import modpacks, manage mods and resource packs, back up saves and 
 
 ## Build on Windows
 
-This source repository excludes game files, personal data, binaries and runtimes. There is no macOS port yet.
+This source repository excludes game files, personal data, binaries and runtimes. See the separate macOS preview below.
 
 1. Install PowerShell 7, the 64-bit .NET Framework 4.x C# compiler and the WebView2 Runtime. From the Microsoft.Web.WebView2 SDK (tested with 1.0.4370.26), copy the .NET Framework builds of `Microsoft.Web.WebView2.Core.dll` and `Microsoft.Web.WebView2.WinForms.dll`, plus the x64 `WebView2Loader.dll`, into the repository root.
 2. Extract embedded Python 3.13 for Windows x64 into `payload/python`. Keep the existing paths in `python313._pth`, add `Lib\site-packages-313` on its own line and enable `import site`. From the repository root, use a system installation of Python 3.13 to run the following commands.
@@ -38,3 +38,11 @@ python -m pip install -r requirements.txt --target payload/python/Lib/site-packa
 Run `payload/Start-Launcher.bat`. To package a release, run `./publish.ps1` in a clean build directory. It writes ZIP files and the installer to the repository root. Keep personal files out of the staging directory. The LAN integration test in `testlan.py` expects a specific test instance supplied via the `ZLAUNCHER_TEST_INSTANCE` environment variable.
 
 ZLauncher is an independent project unaffiliated with Mojang or Microsoft. Earlier layouts drew inspiration from Plain Craft Launcher (PCL) by 龙腾猫跃.
+
+## macOS preview
+
+Start a manual build under [Actions](../../actions/workflows/mac.yml). Select `macos-15-intel` for Intel or `macos-15` for Apple silicon. Each build runs on one machine for up to 10 minutes. Downloads expire after two days. Extract the ZIP, open the DMG and drag ZLauncher into Applications. This preview has no Developer ID signature or Apple notarization. macOS may block it.
+
+In Library, fetch official releases and install a release from 1.18 onward. Return to Launch and enter a nickname. Alternatively, choose a trusted Mac game folder containing versions, assets and libraries. Use a new world for testing. Versions under the same root share saves. The default root is `~/Library/Application Support/ZLauncher/minecraft`. Windows native libraries cannot be reused directly.
+
+This preview focuses on vanilla installation and local launch. Loader installation, ZIP import, isolated instance management and LAN play are pending. For development, use Python 3.13, install `requirements-mac.txt` and run `python mac_launcher.py`. Run `python MacTests.py` for tests with a simulated Java process. These tests do not verify real gameplay.
