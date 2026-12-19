@@ -1,5 +1,11 @@
 # Z 启动器 · ZLauncher 1.6.5
 
+## 下载 1.6.5
+
+[Windows x64 (.exe)](https://github.com/zhuhaozhen176-del/ZLauncher/releases/download/v1.6.5/ZLauncher-1.6.5-Windows-Setup.exe) · [macOS Apple Silicon (.dmg)](https://github.com/zhuhaozhen176-del/ZLauncher/releases/download/v1.6.5/ZLauncher-1.6.5-macOS-AppleSilicon.dmg)
+
+Windows 安装器自动跟随系统显示语言。中文系统显示简体中文，其他系统显示英文。首次启动沿用安装器语言，更新会保留已保存的语言偏好。安装器没有语言选项，安装后可在启动器设置中切换。此版本暂不提供 Intel Mac 安装包。
+
 > [!WARNING]
 > **Windows 与 macOS 之间的局域网联机可能失败。** 测试中，Mac 有时无法发现 Windows 创建的房间，手动输入房主的局域网 IPv4 地址后也可能搜不到。由 Mac 创建房间时，也曾出现“服务器连接失败”的提示。
 >
@@ -59,3 +65,7 @@ python -m pip install -r requirements.txt --target payload/python/Lib/site-packa
 房主在「联机」中创建并启动，在单人世界对局域网开放。若未识别端口可手动发布。好友搜索房间，核对校验码，信任后选择安装位置并自动启动。请允许局域网访问。首次部署可能需要联网下载 Java 和对应平台的官方库。停止共享后还需要退出世界。
 
 开发环境使用 Python 3.13，安装 `requirements-mac.txt` 后运行 `python mac_launcher.py`。测试命令为 `python MacTests.py`，测试会模拟 Java 进程，不能替代实机进入世界测试。
+
+## 许可证
+
+ZLauncher 原创源代码采用 [Mozilla Public License 2.0](LICENSE)。第三方组件遵循各自的许可证，详见[组件说明](ZLauncher-NOTICES.txt)。

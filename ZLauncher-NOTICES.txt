@@ -1,0 +1,14 @@
+ZLauncher 1.6.5
+This Source Code Form is subject to the terms of the Mozilla Public License,
+v. 2.0. If a copy of the MPL was not distributed with this file, You can
+obtain one at https://mozilla.org/MPL/2.0/.
+
+Source code for this release
+https://github.com/zhuhaozhen176-del/ZLauncher/tree/v1.6.5
+See MPL-2.0.txt for the license in the Windows installation.
+
+Third-party components retain their respective licenses.
+Windows bundles Python (python/LICENSE.txt) and packages with their license
+files in python/Lib/site-packages-313/*.dist-info/licenses/.
+Microsoft WebView2 SDK 1.0.4370.26 files are covered by WebView2-LICENSE.txt
+and WebView2-NOTICE.txt. Minecraft is not included.

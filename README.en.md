@@ -1,5 +1,11 @@
 # ZLauncher 1.6.5
 
+## Download 1.6.5
+
+[Windows x64 (.exe)](https://github.com/zhuhaozhen176-del/ZLauncher/releases/download/v1.6.5/ZLauncher-1.6.5-Windows-Setup.exe) · [macOS Apple Silicon (.dmg)](https://github.com/zhuhaozhen176-del/ZLauncher/releases/download/v1.6.5/ZLauncher-1.6.5-macOS-AppleSilicon.dmg)
+
+Windows Setup uses Simplified Chinese for Chinese display languages and English for all others. The launcher starts in the same language on first install. Updates preserve saved preferences. You can switch languages in the launcher after installation. This release does not include an Intel Mac installer.
+
 > [!WARNING]
 > **LAN play between Windows and macOS may fail.** In testing, a Mac could not find a room hosted on Windows, even when the host’s LAN IPv4 address was entered manually. Hosting on a Mac also produced a server connection error.
 >
@@ -59,3 +65,7 @@ In 1.6.2, select a local release and Fabric (optional Fabric API), Forge or NeoF
 Use LAN to host, then open a single-player world to LAN. Publish the game port manually if needed. Guests search, check the code, confirm trust and pick a destination to install and launch. Allow local network access. Java and platform libraries may need internet access. Exit the world to end play after stopping file sharing.
 
  For development, use Python 3.13, install `requirements-mac.txt` and run `python mac_launcher.py`. Run `python MacTests.py` for tests with a simulated Java process. These tests do not verify real gameplay.
+
+## License
+
+Original ZLauncher source code is available under the [Mozilla Public License 2.0](LICENSE). Third-party components retain their own licenses. See [component notices](ZLauncher-NOTICES.txt).
