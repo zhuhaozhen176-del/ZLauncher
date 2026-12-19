@@ -1,0 +1,40 @@
+# ZLauncher 1.6.0
+
+[简体中文](README.md) · [Detailed guide and release history in Chinese](README-先读我.md)
+
+ZLauncher is a third-party Minecraft Java Edition launcher for Windows x64. Download a game version once and reuse it across independent instances. Each instance can have its own mods, saves, memory limit and window size.
+
+## Start playing
+
+1. Load the official version list in the game library and download a version, or put a complete game ZIP in `game-library` and refresh.
+2. Select a local version, optionally choose Fabric, Forge or NeoForge, and pick an installation folder. Installing loaders or fetching missing dependencies requires internet access.
+3. Enter an offline nickname, select the instance and launch. ZLauncher checks the required Java version and downloads missing runtimes into `runtimes`. Offline profiles cannot join servers that require official authentication.
+
+You can also import modpacks, manage mods and resource packs, back up saves and export crash logs. LAN play is experimental. The host opens a single-player world to LAN and keeps the launcher running. Guests should compare the verification code with the host before joining. Only share on trusted networks and check mod configurations for personal data first.
+
+## Source map
+
+| Files | Purpose |
+| --- | --- |
+| `ui.html`, `WebUi.cs` | Interface, interaction and WebView2 messaging |
+| `Qidongqi.cs`, `InstanceLaunchSettings.cs` | Main window, instances and launch preferences |
+| `launcher.py`, `java_runtime.py` | Launch arguments, Java selection and installation |
+| `install_*.py`, `reliable_download.py` | Game, loader and modpack installation, download retries |
+| `Lan.cs`, `lan.py` | Room discovery and LAN pack transfer |
+| `Installer.cs` | Windows installation and updates |
+
+## Build on Windows
+
+This source repository excludes game files, personal data, binaries and runtimes. There is no macOS port yet.
+
+1. Install PowerShell 7, the 64-bit .NET Framework 4.x C# compiler and the WebView2 Runtime. From the Microsoft.Web.WebView2 SDK (tested with 1.0.4370.26), copy the .NET Framework builds of `Microsoft.Web.WebView2.Core.dll` and `Microsoft.Web.WebView2.WinForms.dll`, plus the x64 `WebView2Loader.dll`, into the repository root.
+2. Extract embedded Python 3.13 for Windows x64 into `payload/python`. Keep the existing paths in `python313._pth`, add `Lib\site-packages-313` on its own line and enable `import site`. From the repository root, use a system installation of Python 3.13 to run the following commands.
+
+~~~powershell
+python -m pip install -r requirements.txt --target payload/python/Lib/site-packages-313
+./build.ps1
+~~~
+
+Run `payload/Start-Launcher.bat`. To package a release, run `./publish.ps1` in a clean build directory. It writes ZIP files and the installer to the repository root. Keep personal files out of the staging directory. The LAN integration test in `testlan.py` expects a specific test instance supplied via the `ZLAUNCHER_TEST_INSTANCE` environment variable.
+
+ZLauncher is an independent project unaffiliated with Mojang or Microsoft. Earlier layouts drew inspiration from Plain Craft Launcher (PCL) by 龙腾猫跃.

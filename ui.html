@@ -1,0 +1,1404 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Z启动器 · 离线版 1.6.0</title>
+<style>
+
+  :root{
+    --paper:#FAFBFC; --panel:#F4F6F9; --ink:#101418; --sub:#5A6673;
+    --hair:#E3E8EE; --line:#C9D2DC; --blue:#1369C7; --blue-deep:#0F5BB4;
+    --blue-wash:#EFF5FC; --blue-line:#BBD4EE;
+    --sans:"Segoe UI","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;
+    --mono:Consolas,"JetBrains Mono","Cascadia Mono",monospace;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    background:#E4E8ED; display:grid; place-items:center;
+    overflow:hidden; font-family:var(--sans); color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+  }
+  ::selection{background:var(--blue);color:#fff}
+
+  /* ── 窗口 ─────────────────────────────────────────── */
+  .window{
+    width:1366px;height:820px;background:var(--paper);
+    border:1px solid var(--line);border-radius:14px;overflow:hidden;
+    box-shadow:0 24px 64px rgba(16,20,24,.18),0 2px 8px rgba(16,20,24,.08);
+    display:flex;flex-direction:column;
+  }
+  .titlebar{
+    height:36px;flex:none;display:flex;align-items:center;
+    justify-content:space-between;padding:0 6px 0 12px;
+    border-bottom:1px solid var(--hair);background:var(--paper);
+    user-select:none;
+  }
+  .tb-brand{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sub)}
+  .tb-brand img{width:18px;height:18px;border-radius:6px;display:block}
+  .tb-brand b{color:var(--ink);font-weight:600;font-size:12px}
+  .tb-brand .ver{font-family:var(--mono);font-size:12px}
+  .tb-ctrl{display:flex}
+  .tb-btn{
+    width:44px;height:30px;border:0;background:transparent;cursor:pointer;
+    display:grid;place-items:center;color:var(--sub);border-radius:8px;
+  }
+  .tb-btn:hover{background:#EDF0F4;color:var(--ink)}
+  .tb-btn.close:hover{background:#C42B1C;color:#fff}
+  .tb-btn svg{width:11px;height:11px;stroke:currentColor;stroke-width:1.2;fill:none}
+
+  .shell{flex:1;display:flex;min-height:0}
+
+  /* ── 56px 图标窄轨 ───────────────────────────────── */
+  .rail{
+    width:56px;flex:none;border-right:1px solid var(--hair);
+    display:flex;flex-direction:column;align-items:center;
+    padding:10px 0;background:var(--paper);
+  }
+  .rail-btn{
+    position:relative;width:56px;height:58px;border:0;background:transparent;
+    cursor:pointer;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:4px;color:var(--sub);font-family:var(--sans);
+  }
+  .rail-btn .ic{width:20px;height:20px}
+  .rail-btn span{font-size:12px;line-height:1;letter-spacing:.5px}
+  .rail-btn:hover{color:var(--ink)}
+  .rail-btn:hover .ic-wrap{background:#EDF0F4}
+  .ic-wrap{width:34px;height:30px;display:grid;place-items:center;border-radius:9px}
+  .rail-btn.active{color:var(--blue)}
+  .rail-btn.active span{color:var(--ink);font-weight:600}
+  .rail-btn.active .ic-wrap{background:var(--blue-wash)}
+  .rail-btn.active::before{
+    content:"";position:absolute;left:0;top:17px;width:3px;height:24px;
+    background:var(--blue);
+  }
+  .rail-foot{margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:6px;padding-bottom:4px}
+  .rail-foot .dot{width:7px;height:7px;border-radius:50%;background:var(--ink)}
+  .rail-foot em{font-style:normal;font-size:12px;color:var(--sub);writing-mode:vertical-rl;letter-spacing:3px}
+
+  .main{flex:1;display:flex;flex-direction:column;min-width:0}
+
+  /* ── 细线顶栏 ────────────────────────────────────── */
+  .topbar{
+    height:52px;flex:none;display:flex;align-items:center;gap:16px;
+    padding:0 24px;border-bottom:1px solid var(--hair);
+  }
+  .topbar h1{font-size:16px;font-weight:600;letter-spacing:.5px}
+  .topbar .crumb{font-family:var(--mono);font-size:12px;color:var(--sub)}
+  .topbar .spacer{flex:1}
+  .brand-sub{font-size:12px;color:var(--sub);letter-spacing:1px}
+  .offline{
+    display:flex;align-items:center;gap:7px;border:1px solid var(--line);
+    border-radius:999px;padding:4px 12px;font-family:var(--mono);font-size:12px;
+  }
+  .offline i{width:7px;height:7px;border-radius:50%;background:var(--ink)}
+
+  .pages{flex:1;min-height:0;position:relative}
+  .page{display:none;height:100%;overflow-y:auto}
+  .page.active{display:block}
+  .page::-webkit-scrollbar{width:8px}
+  .page::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}
+  .page::-webkit-scrollbar-track{background:transparent}
+
+  /* ── 通用元件 ────────────────────────────────────── */
+  .ic{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .sec-label{
+    font-family:var(--mono);font-size:12px;color:var(--sub);
+    letter-spacing:2px;text-transform:uppercase;display:flex;align-items:center;gap:10px;
+  }
+  .sec-label b{color:var(--blue);font-weight:700}
+  .btn{
+    display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 14px;
+    border:1px solid var(--line);border-radius:9px;background:#fff;
+    font-family:var(--sans);font-size:14px;color:var(--ink);cursor:pointer;
+    transition:border-color .12s,background .12s,transform .1s ease,box-shadow .12s;white-space:nowrap;
+  }
+  .btn:hover{border-color:var(--ink)}
+  .btn:active{background:var(--panel);transform:translateY(1px) scale(.96)}
+  .btn.sm{height:30px;padding:0 11px;font-size:13px}
+  .btn.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+  .btn.primary:hover{background:var(--blue-deep);border-color:var(--blue-deep)}
+  .btn.primary:active{background:#0C4E9B;border-color:#0C4E9B}
+  .btn.ghost{border-color:transparent;background:transparent;color:var(--blue);padding:0 8px}
+  .btn.ghost:hover{background:var(--blue-wash)}
+  .btn.ghost:active{background:#E1EDFA}
+  .btn:focus-visible,.rail-btn:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  input[type=text],input[type=number],select{
+    height:34px;border:1px solid var(--line);border-radius:9px;background:#fff;
+    padding:0 10px;font-family:var(--sans);font-size:14px;color:var(--ink);min-width:0;
+  }
+  input::placeholder{color:#6B7683}
+  input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(19,105,199,.14);outline:none}
+  input.mono,select.mono{font-family:var(--mono)}
+  input:disabled,select:disabled{background:var(--panel);color:var(--sub);cursor:not-allowed}
+  select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235A6673' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:30px}
+  .note{font-size:12px;color:var(--sub);line-height:1.7}
+  .chip{
+    display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;
+    border:1px solid var(--blue-line);border-radius:6px;color:var(--blue-deep);
+    font-family:var(--mono);font-size:12px;background:var(--blue-wash);
+  }
+  .hairline{border:0;border-top:1px solid var(--hair);margin:16px 0}
+
+  /* 体素方块占位（clip-path 等距立方） */
+  .voxel{position:relative;width:40px;height:44px;flex:none}
+  .voxel i{position:absolute;inset:0}
+  .voxel .t{clip-path:polygon(50% 0,100% 25%,50% 50%,0 25%);background:#6FA7E0}
+  .voxel .l{clip-path:polygon(0 25%,50% 50%,50% 100%,0 75%);background:var(--blue)}
+  .voxel .r{clip-path:polygon(50% 50%,100% 25%,100% 75%,50% 100%);background:var(--blue-deep)}
+  .voxel.gray .t{background:#C7D0DA}.voxel.gray .l{background:#9AA7B4}.voxel.gray .r{background:#6B7683}
+  .voxel.sm{width:30px;height:33px}
+
+  /* ── 启动页 ──────────────────────────────────────── */
+  #page-launch.active{display:grid;grid-template-columns:376px 1fr;overflow:hidden}
+  .launch-left{
+    border-right:1px solid var(--hair);padding:22px 24px;
+    display:flex;flex-direction:column;min-height:0;overflow-y:auto;
+  }
+  .player-row{display:flex;gap:14px;align-items:center;margin-top:14px}
+  .avatar{position:relative;width:44px;height:44px;flex:none;border:1px solid var(--line);border-radius:10px;background:#fff}
+  .avatar img{width:100%;height:100%;object-fit:cover;border-radius:9px;display:block}
+  .avatar-edit{
+    position:absolute;right:-7px;bottom:-7px;width:20px;height:20px;border-radius:50%;
+    border:1px solid var(--line);background:#fff;color:var(--sub);display:grid;place-items:center;
+    cursor:pointer;padding:0;box-shadow:0 1px 4px rgba(16,20,24,.16);
+    transition:transform .12s ease,background .12s ease,color .12s ease,border-color .12s ease;
+  }
+  .avatar-edit svg{width:10px;height:10px;display:block}
+  .avatar-edit:hover{background:var(--blue-wash);border-color:var(--blue-line);color:var(--blue)}
+  .avatar-edit:active{transform:scale(.88)}
+  .avatar-edit:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  .player-field{flex:1;min-width:0}
+  .player-field label{display:block;font-size:12px;color:var(--sub);margin-bottom:5px}
+  .player-field input{width:100%}
+  .inst-select{position:relative;margin-top:14px}
+  .inst-btn{
+    width:100%;display:flex;align-items:center;gap:12px;padding:10px 12px;
+    border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;
+    font-family:var(--sans);text-align:left;transition:border-color .12s,transform .1s ease,background .12s;
+  }
+  .inst-btn:hover{border-color:var(--ink)}
+  .inst-btn:active{transform:scale(.98);background:var(--panel)}
+  .inst-btn .meta{flex:1;min-width:0}
+  .inst-btn .meta b{display:block;font-size:14px;font-weight:600}
+  .inst-btn .meta span{display:block;font-family:var(--mono);font-size:12px;color:var(--sub);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .inst-menu{
+    display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;
+    background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;
+    box-shadow:0 12px 32px rgba(16,20,24,.14);
+  }
+  .inst-select.open .inst-menu{display:block}
+  .inst-menu button{
+    width:100%;display:flex;align-items:center;gap:9px;padding:10px 12px;
+    border:0;background:transparent;cursor:pointer;font-size:14px;color:var(--ink);
+    font-family:var(--sans);text-align:left;
+  }
+  .inst-menu button:hover{background:var(--blue-wash)}
+  .inst-menu button .mono{font-family:var(--mono);font-size:12px;color:var(--sub)}
+  .inst-menu button + button{border-top:1px solid var(--hair)}
+  .entry-row{display:flex;gap:4px;margin-top:10px}
+  .offline-note{
+    display:flex;gap:9px;align-items:flex-start;margin-top:16px;
+    border:1px solid var(--hair);border-radius:10px;background:var(--panel);
+    padding:10px 12px;font-size:12px;color:var(--sub);line-height:1.6;
+  }
+  .offline-note .ic{width:15px;height:15px;margin-top:1px;color:var(--sub)}
+  .launch-cta{margin-top:auto;padding-top:20px}
+  .launch-btn{
+    width:100%;height:54px;border:0;border-radius:12px;background:var(--blue);
+    color:#fff;font-family:var(--sans);font-size:16px;font-weight:700;
+    letter-spacing:4px;cursor:pointer;display:flex;align-items:center;
+    justify-content:center;gap:10px;transition:background .12s,transform .1s ease,box-shadow .12s;
+    box-shadow:0 2px 10px rgba(19,105,199,.28);
+  }
+  .launch-btn:hover{background:var(--blue-deep)}
+  .launch-btn:active{transform:translateY(2px) scale(.98);background:#0C4E9B;box-shadow:0 1px 4px rgba(19,105,199,.25)}
+  .launch-btn .ic{width:17px;height:17px;fill:#fff;stroke:none}
+  .cta-sub{display:flex;gap:8px;margin-top:10px}
+  .cta-sub .btn{flex:1;justify-content:center}
+
+  .launch-right{min-height:0;overflow-y:auto}
+  .spec{padding:20px 28px;border-bottom:1px solid var(--hair);transition:background .3s}
+  .spec.flash{background:var(--blue-wash)}
+  .spec-head{display:flex;align-items:center;gap:14px;margin-bottom:16px}
+  .spec-head h2{font-size:15px;font-weight:600;letter-spacing:.5px}
+  .spec-head .grow{flex:1}
+  .srow{display:grid;grid-template-columns:170px 1fr;gap:14px;align-items:center;padding:9px 0}
+  .srow > label{font-size:14px;color:var(--sub)}
+  .srow .val{display:flex;align-items:center;gap:10px;min-width:0}
+  .path{font-family:var(--mono);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .radio{display:inline-flex;align-items:center;gap:7px;font-size:14px;cursor:pointer;user-select:none}
+  .radio input{appearance:none;width:15px;height:15px;border:1.5px solid var(--line);border-radius:50%;cursor:pointer;position:relative;flex:none}
+  .radio input:checked{border-color:var(--blue)}
+  .radio input:checked::after{content:"";position:absolute;inset:2.5px;border-radius:50%;background:var(--blue)}
+  .mem-hero{display:flex;align-items:flex-end;gap:24px;flex-wrap:wrap}
+  .mem-num{display:flex;align-items:baseline;gap:10px}
+  .mem-num strong{font-family:var(--mono);font-size:68px;font-weight:700;line-height:.95;letter-spacing:-3px}
+  .mem-num .unit{font-family:var(--mono);font-size:18px;color:var(--sub)}
+  .mem-cap{font-size:12px;color:var(--sub);margin-top:8px;letter-spacing:1px}
+  .mem-used{margin-left:auto;text-align:right}
+  .mem-used .lab{font-size:12px;color:var(--sub)}
+  .mem-used .num{font-family:var(--mono);font-size:15px;font-weight:600;margin-top:4px}
+  .ruler{position:relative;height:32px;margin-top:16px}
+  .ruler .minor{position:absolute;left:0;right:0;bottom:9px;height:8px;background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 2.5%)}
+  .ruler .major{position:absolute;left:0;right:0;bottom:9px;height:17px;background:repeating-linear-gradient(90deg,#9AA7B4 0 1px,transparent 1px 12.5%)}
+  .ruler .base{position:absolute;left:0;right:0;bottom:8px;height:1px;background:var(--ink)}
+  .ruler .end{position:absolute;right:0;bottom:9px;width:1px;height:17px;background:#9AA7B4}
+  .ruler .fill{position:absolute;left:0;bottom:9px;height:6px;width:38.9%;background:var(--blue)}
+  .ruler-scale{display:flex;justify-content:space-between;font-family:var(--mono);font-size:12px;color:var(--sub);margin-top:2px}
+  .slider-row{display:flex;align-items:center;gap:14px;margin-top:16px}
+  .slider-row label{font-size:14px;color:var(--sub);flex:none}
+  input[type=range]{flex:1;appearance:none;height:2px;background:var(--line);border-radius:1px;cursor:pointer}
+  input[type=range]::-webkit-slider-thumb{appearance:none;width:14px;height:14px;border-radius:50%;background:var(--blue);border:0;cursor:grab}
+  input[type=range]:disabled{opacity:.4;cursor:not-allowed}
+  input[type=range]:disabled::-webkit-slider-thumb{cursor:not-allowed}
+  .res-input{width:86px;text-align:center}
+  .times{color:var(--sub);font-family:var(--mono)}
+  .java-row{display:flex;align-items:center;gap:10px;font-size:14px}
+  .java-row .ok{color:var(--blue)}
+
+  /* ── 资源库 ──────────────────────────────────────── */
+  .pad{padding:22px 28px}
+  .lib-head{display:flex;gap:18px;align-items:flex-start}
+  .lib-desc{flex:1;font-size:14px;line-height:1.8;color:var(--ink)}
+  .lib-desc code{font-family:var(--mono);font-size:13px;background:var(--panel);border:1px solid var(--hair);border-radius:6px;padding:1px 6px}
+  .lib-desc .note{margin-top:2px}
+  .seg{display:flex;gap:26px;border-bottom:1px solid var(--hair);margin-top:20px}
+  .seg button{
+    border:0;background:transparent;padding:10px 2px;font-size:14px;color:var(--sub);
+    cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;font-family:var(--sans);
+  }
+  .seg button:hover{color:var(--ink)}
+  .seg button.active{color:var(--ink);font-weight:600;border-bottom-color:var(--blue)}
+  table{width:100%;border-collapse:collapse}
+  th{
+    font-family:var(--mono);font-size:12px;font-weight:600;color:var(--sub);
+    text-align:left;padding:11px 12px;border-bottom:1px solid var(--ink);letter-spacing:1px;
+  }
+  td{font-size:14px;padding:13px 12px;border-bottom:1px solid var(--hair)}
+  td.mono,th.mono{font-family:var(--mono)}
+  tr.pick{cursor:pointer}
+  tr.pick:hover td{background:#F3F6FA}
+  tr.pick.selected td{background:var(--blue-wash)}
+  tr.pick.selected td:first-child{font-weight:600}
+  .status-ok{color:var(--blue-deep);display:inline-flex;align-items:center;gap:6px}
+  .status-ok .ic{width:14px;height:14px}
+  .empty{padding:52px 0;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+  .empty b{font-size:15px;font-weight:600}
+  .empty p{font-size:13px;color:var(--sub)}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 28px;margin-top:16px}
+  .field label{display:block;font-size:12px;color:var(--sub);margin-bottom:6px;letter-spacing:.5px}
+  .field .ctl{display:flex;gap:8px;align-items:center}
+  .field input,.field select{flex:1;width:100%}
+  .check{display:inline-flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;user-select:none}
+  .check input{appearance:none;width:15px;height:15px;border:1.5px solid var(--line);border-radius:5px;cursor:pointer;position:relative;flex:none;background:#fff}
+  .check input:checked{background:var(--blue);border-color:var(--blue)}
+  .check input:checked::after{content:"";position:absolute;left:4px;top:1px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+  .check input:disabled{background:var(--panel);cursor:not-allowed}
+  .form-foot{display:flex;align-items:center;gap:16px;margin-top:20px}
+
+  /* ── 资源管理 ────────────────────────────────────── */
+  .mtabs{display:flex;gap:26px;border-bottom:1px solid var(--hair);padding:0 28px}
+  .mtabs button{
+    border:0;background:transparent;padding:13px 2px;font-size:14px;color:var(--sub);
+    cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;font-family:var(--sans);
+  }
+  .mtabs button:hover{color:var(--ink)}
+  .mtabs button.active{color:var(--ink);font-weight:600;border-bottom-color:var(--blue)}
+  .mctx{display:flex;align-items:center;gap:12px;padding:14px 28px;border-bottom:1px solid var(--hair);flex-wrap:wrap}
+  .mctx .lab{font-size:12px;color:var(--sub);letter-spacing:1px}
+  .mctx .mono{font-family:var(--mono);font-size:13px}
+  .mctx .sep{width:1px;height:16px;background:var(--line)}
+  .mtoolbar{display:flex;gap:10px;align-items:center;padding:16px 28px}
+  .search{position:relative;width:300px}
+  .search .ic{position:absolute;left:10px;top:9px;width:15px;height:15px;color:var(--sub)}
+  .search input{width:100%;padding-left:33px}
+  .mtoolbar .grow{flex:1}
+  .mpanel{display:none}
+  .mpanel.active{display:block}
+  .mtable-wrap{padding:0 28px}
+  .dropzone{border:1px dashed transparent;border-radius:10px;transition:border-color .15s,background .15s}
+  .dropzone.drag{border-color:var(--blue);background:var(--blue-wash)}
+  .mactions{
+    display:flex;gap:10px;align-items:center;flex-wrap:wrap;
+    padding:16px 28px;border-top:1px solid var(--hair);margin-top:8px;
+  }
+  .mactions .note{margin-left:auto;text-align:right}
+  .maint-row{display:grid;grid-template-columns:200px 1fr auto;gap:16px;align-items:center;padding:16px 0;border-bottom:1px solid var(--hair)}
+  .maint-row h3{font-size:14px;font-weight:600}
+  .maint-row .desc{font-size:13px;color:var(--sub);line-height:1.7}
+  .maint-row .mono{font-family:var(--mono);font-size:13px}
+
+  /* ── 联机 / 设置 ─────────────────────────────────── */
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:0}
+  .lan-col{padding:22px 28px}
+  .lan-col + .lan-col{border-left:1px solid var(--hair)}
+  .lan-empty{border:1px dashed var(--line);border-radius:10px;margin-top:16px}
+  .set-row{display:grid;grid-template-columns:220px 1fr auto;gap:16px;align-items:center;padding:14px 0;border-bottom:1px solid var(--hair)}
+  .set-row h3{font-size:14px;font-weight:600}
+  .set-row .desc{font-size:13px;color:var(--sub);margin-top:3px;line-height:1.6}
+  .set-row .val{font-size:14px}
+  .set-row .val.mono{font-family:var(--mono)}
+  .switch{position:relative;width:36px;height:20px;flex:none;cursor:pointer}
+  .switch input{appearance:none;position:absolute;inset:0;border:1.5px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;transition:background .15s,border-color .15s}
+  .switch input:checked{background:var(--blue);border-color:var(--blue)}
+  .switch input::after{content:"";position:absolute;top:2.5px;left:3px;width:12px;height:12px;border-radius:50%;background:var(--sub);transition:left .15s,background .15s}
+  .switch input:checked::after{left:18px;background:#fff}
+  .page-note{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--sub);margin-top:14px}
+  .page-note .ic{width:14px;height:14px}
+
+  /* ── 按压反馈（圆润化修订 2026-12-14）─────────────────
+     所有可点元素按下时轻微下沉+缩放，松开回弹 */
+  .rail-btn .ic-wrap{transition:background .12s,transform .1s ease}
+  .rail-btn:active .ic-wrap{transform:scale(.86)}
+  .seg button,.mtabs button{transition:color .12s,transform .1s ease}
+  .seg button:active,.mtabs button:active{transform:translateY(1px) scale(.96)}
+  .inst-menu button{transition:background .12s}
+  .inst-menu button:active{background:#E1EDFA}
+  .tb-btn{transition:background .12s,color .12s,transform .1s ease}
+  .tb-btn:active{transform:scale(.9)}
+
+  /* ── 语言切换分段控件（2026-12-14 新增）────────────── */
+  .lang-seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff}
+  .lang-seg button{height:30px;padding:0 14px;border:0;background:transparent;cursor:pointer;font-family:var(--sans);font-size:13px;color:var(--sub);transition:background .12s,color .12s,transform .1s ease}
+  .lang-seg button + button{border-left:1px solid var(--line)}
+  .lang-seg button.active{background:var(--blue);color:#fff}
+  .lang-seg button:not(.active):hover{background:var(--blue-wash)}
+  .lang-seg button:active{transform:scale(.94)}
+
+/* ── 生产版覆盖：铺满 WebView2 窗口 ─────────────────── */
+body{background:var(--paper);display:block}
+.window{width:100%;height:100%;border:0;border-radius:0;box-shadow:none}
+.titlebar{cursor:default}
+/* 提示条 */
+.toast{
+  position:fixed;left:50%;bottom:26px;transform:translateX(-50%);
+  background:var(--ink);color:#fff;padding:10px 18px;border-radius:10px;
+  font-size:13px;line-height:1.6;max-width:72%;z-index:99;
+  box-shadow:0 8px 28px rgba(16,20,24,.3);
+}
+/* 忙碌指示 */
+.busy-chip{display:inline-flex;align-items:center;gap:8px}
+.busy-chip .pulse{width:7px;height:7px;border-radius:50%;background:var(--blue);animation:zpulse 1s ease-in-out infinite}
+@keyframes zpulse{0%,100%{opacity:.35}50%{opacity:1}}
+/* 实例菜单删除钮 */
+.inst-del{
+  margin-left:auto;flex:none;font-size:12px;color:var(--sub);
+  border:1px solid var(--hair);border-radius:6px;padding:2px 8px;background:#fff;
+}
+.inst-del:hover{color:#C42B1C;border-color:#C42B1C}
+/* 维护结果 */
+pre.maint-result{
+  font-family:var(--mono);font-size:13px;line-height:1.7;color:var(--ink);
+  background:#fff;border:1px solid var(--hair);border-radius:10px;
+  padding:14px 16px;margin-top:16px;white-space:pre-wrap;word-break:break-all;
+  max-height:260px;overflow-y:auto;
+}
+.off-foot{display:flex;align-items:center;gap:16px;margin-top:16px}
+.off-foot .note{flex:1}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.2v13.6L19 12z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-lib" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10.5h14V9"/><path d="M10 13h4"/></symbol>
+  <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 2.5 20.5 7.5v9L12 21.5 3.5 16.5v-9z"/><path d="M3.5 7.5 12 12.5l8.5-5"/><path d="M12 12.5v9"/></symbol>
+  <symbol id="i-lan" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="2.3"/><circle cx="18.5" cy="5.5" r="2.3"/><circle cx="18.5" cy="18.5" r="2.3"/><path d="M7.6 10.9 16.4 6.6M7.6 13.1l8.8 4.3"/></symbol>
+  <symbol id="i-set" viewBox="0 0 24 24"><path d="M4 6.5h9M17.5 6.5H20M4 12h3.5M12 12h8M4 17.5h11M19.5 17.5H20"/><circle cx="15.2" cy="6.5" r="2.1"/><circle cx="9.7" cy="12" r="2.1"/><circle cx="17.2" cy="17.5" r="2.1"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6.5h6l2 2.5h10v10.5H3z"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4.3h-4.3"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m15.8 15.8 5.2 5.2"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.4v.2"/></symbol>
+  <symbol id="i-import" viewBox="0 0 24 24"><path d="M12 3v11"/><path d="m7.5 10.5 4.5 4 4.5-4"/><path d="M4 17v3.5h16V17"/></symbol>
+  <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 14V3"/><path d="m7.5 6.5 4.5-4 4.5 4"/><path d="M4 17v3.5h16V17"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.8 2.6 4 5.6 4 9s-1.2 6.4-4 9c-2.8-2.6-4-5.6-4-9s1.2-6.4 4-9z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2.5 20 6v6c0 5-3.4 8.3-8 9.5C7.4 20.3 4 17 4 12V6z"/><path d="m8.8 12 2.3 2.3 4.1-4.6"/></symbol>
+  <symbol id="i-min" viewBox="0 0 12 12"><path d="M1 6h10"/></symbol>
+  <symbol id="i-max" viewBox="0 0 12 12"><rect x="1.5" y="1.5" width="9" height="9"/></symbol>
+  <symbol id="i-close" viewBox="0 0 12 12"><path d="m1.5 1.5 9 9m0-9-9 9"/></symbol>
+</svg>
+<div class="window">
+  <header class="titlebar" id="titlebar">
+    <div class="tb-brand">
+      <img src="data:image/png;base64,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" alt="Z启动器">
+      <b>Z启动器</b><span class="ver">· 离线版 1.6.0</span>
+    </div>
+    <div class="tb-ctrl">
+      <button class="tb-btn" id="tbMin" title="最小化" aria-label="最小化"><svg><use href="#i-min"/></svg></button>
+      <button class="tb-btn" id="tbMax" title="最大化" aria-label="最大化"><svg><use href="#i-max"/></svg></button>
+      <button class="tb-btn close" id="tbClose" title="关闭" aria-label="关闭"><svg><use href="#i-close"/></svg></button>
+    </div>
+  </header>
+
+  <div class="shell">
+    <nav class="rail" aria-label="主导航">
+      <button class="rail-btn active" data-page="launch"><span class="ic-wrap"><svg class="ic"><use href="#i-play"/></svg></span><span>启动</span></button>
+      <button class="rail-btn" data-page="library"><span class="ic-wrap"><svg class="ic"><use href="#i-lib"/></svg></span><span>资源库</span></button>
+      <button class="rail-btn" data-page="manage"><span class="ic-wrap"><svg class="ic"><use href="#i-cube"/></svg></span><span>管理</span></button>
+      <button class="rail-btn" data-page="lan"><span class="ic-wrap"><svg class="ic"><use href="#i-lan"/></svg></span><span>联机</span></button>
+      <button class="rail-btn" data-page="settings"><span class="ic-wrap"><svg class="ic"><use href="#i-set"/></svg></span><span>设置</span></button>
+      <div class="rail-foot" title="本地启动·离线身份 / 联网仅用于安装 / 第三方独立实例">
+        <span class="dot"></span><em>离线</em>
+      </div>
+    </nav>
+
+    <div class="main">
+      <header class="topbar">
+        <h1 id="pageTitle">启动</h1>
+        <span class="crumb" id="pageCrumb">LAUNCH / SPEC-SHEET</span>
+        <span class="spacer"></span>
+        <span class="chip busy-chip" id="busyChip" hidden><span class="pulse"></span>处理中…<button class="btn ghost sm" id="cancelOpBtn" style="height:22px;padding:0 6px;font-size:12px">取消</button></span>
+        <span class="brand-sub">轻量 · 本地实例 · 独立配置</span>
+        <span class="offline"><i></i>离线</span>
+      </header>
+
+      <div class="pages">
+
+        <!-- ════ 启动 ════ -->
+        <section class="page active" id="page-launch">
+          <aside class="launch-left">
+            <div class="sec-label"><b>01</b>玩家 / PLAYER</div>
+            <div class="player-row">
+              <div class="avatar" title="玩家头像 · 点击右下角按钮可更换">
+                <img id="avatarImg" src="data:image/png;base64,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" alt="玩家头像">
+                <button type="button" class="avatar-edit" id="avatarBtn" title="更换头像 · 非方形自动居中裁方，输出 256×256" aria-label="更换头像"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 4h2l1-1.5h3L8.5 4h2v6h-9z"/><circle cx="6" cy="6.8" r="1.7"/></svg></button>
+                <input type="file" id="avatarFile" accept="image/*" hidden>
+              </div>
+              <div class="player-field">
+                <label for="playerId">玩家 ID · 可自定义昵称</label>
+                <input type="text" id="playerId" class="mono" maxlength="16" placeholder="输入离线玩家 ID">
+              </div>
+            </div>
+
+            <hr class="hairline">
+            <div class="sec-label"><b>02</b>游戏实例 / INSTANCE</div>
+            <div class="inst-select" id="instSelect">
+              <button class="inst-btn" id="instBtn" aria-haspopup="listbox">
+                <span class="voxel sm" title="实例缩略图占位 · 官方图待补"><i class="t"></i><i class="l"></i><i class="r"></i></span>
+                <span class="meta"><b id="instName">未选择实例</b><span id="instVer">选择或创建游戏实例</span></span>
+                <svg class="ic" style="color:var(--sub)"><use href="#i-chev"/></svg>
+              </button>
+              <div class="inst-menu" id="instMenu" role="listbox"></div>
+            </div>
+            <div class="entry-row">
+              <button class="btn ghost sm" id="instMemBtn"><svg class="ic"><use href="#i-set"/></svg>实例内存设置</button>
+              <button class="btn ghost sm" id="instResBtn"><svg class="ic"><use href="#i-set"/></svg>实例分辨率设置</button>
+            </div>
+
+            <div class="offline-note">
+              <svg class="ic"><use href="#i-info"/></svg>
+              <span>离线身份：不能进正版验证服务器。本地启动 · 第三方独立实例，联网仅用于安装。</span>
+            </div>
+            <div class="note" id="importNote" hidden style="margin-top:10px"></div>
+
+            <div class="launch-cta">
+              <button class="launch-btn" id="launchBtn"><svg class="ic"><use href="#i-play"/></svg>启动游戏</button>
+              <div class="cta-sub">
+                <button class="btn" id="newGameBtn"><svg class="ic"><use href="#i-plus"/></svg>新游戏</button>
+                <button class="btn" id="importPackBtn"><svg class="ic"><use href="#i-import"/></svg>导入整合包</button>
+              </div>
+            </div>
+          </aside>
+
+          <div class="launch-right">
+            <div class="spec" id="specGame">
+              <div class="spec-head">
+                <span class="sec-label"><b>SPEC 01</b></span><h2>本地游戏</h2>
+                <span class="grow"></span>
+                <button class="btn sm" id="scanBtn"><svg class="ic"><use href="#i-refresh"/></svg>扫描版本</button>
+              </div>
+              <div class="srow">
+                <label>完整游戏目录</label>
+                <div class="val">
+                  <span class="path" id="rootPath" title="">—</span>
+                  <button class="btn sm" id="browseRootBtn"><svg class="ic"><use href="#i-folder"/></svg>浏览</button>
+                </div>
+              </div>
+              <div class="srow">
+                <label for="gameVer">游戏版本</label>
+                <div class="val">
+                  <select id="gameVer" class="mono" style="flex:1"></select>
+                </div>
+              </div>
+            </div>
+
+            <div class="spec" id="specMem">
+              <div class="spec-head">
+                <span class="sec-label"><b>SPEC 02</b></span><h2>全局默认 · 内存分配</h2>
+                <span class="grow"></span>
+                <label class="radio"><input type="radio" name="memmode" id="memAuto" checked>自动分配</label>
+                <label class="radio"><input type="radio" name="memmode" id="memCustom">自定义</label>
+              </div>
+              <div class="mem-hero">
+                <div>
+                  <div class="mem-num"><strong id="memNum">—</strong><span class="unit">MB</span><span class="chip" id="memTag">自动</span></div>
+                  <div class="mem-cap">全局默认预览</div>
+                </div>
+                <div class="mem-used">
+                  <div class="lab">已使用内存</div>
+                  <div class="num" id="memUsedNum">— / — GB</div>
+                </div>
+              </div>
+              <div class="ruler" aria-hidden="true">
+                <span class="minor"></span><span class="major"></span><span class="end"></span>
+                <span class="fill" id="memFill" style="width:0%"></span><span class="base"></span>
+              </div>
+              <div class="ruler-scale" id="memScale"><span>0</span><span>—</span><span>—</span><span>—</span><span>— GB</span></div>
+              <div class="slider-row">
+                <label for="memRange">分配滑块</label>
+                <input type="range" id="memRange" min="1024" max="16384" step="256" value="3072" disabled>
+                <span class="chip" id="memRangeVal">— MB</span>
+              </div>
+            </div>
+
+            <div class="spec" id="specWin" style="border-bottom:0">
+              <div class="spec-head">
+                <span class="sec-label"><b>SPEC 03</b></span><h2>全局默认 · 窗口与启动</h2>
+              </div>
+              <div class="srow">
+                <label class="check" style="color:var(--sub);font-size:14px"><input type="checkbox" id="customRes">自定义启动分辨率</label>
+                <div class="val">
+                  <input type="number" class="mono res-input" id="resW" min="640" max="7680" value="1280" aria-label="宽度" disabled>
+                  <span class="times">×</span>
+                  <input type="number" class="mono res-input" id="resH" min="480" max="4320" value="720" aria-label="高度" disabled>
+                  <span class="note">默认 1280×720</span>
+                </div>
+              </div>
+              <div class="srow">
+                <label>Java 环境</label>
+                <div class="val java-row">
+                  <svg class="ic ok"><use href="#i-shield"/></svg>
+                  <span id="javaText">Java 自动检查 / 下载部署</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ════ 游戏资源库 ════ -->
+        <section class="page" id="page-library">
+          <div class="pad">
+            <div class="lib-head">
+              <div class="lib-desc">
+                完整游戏 ZIP 放进 <code>game-library</code> 文件夹；资源 ZIP 始终保持原样。
+                <div class="note">创建实例不会修改原始 ZIP。</div>
+              </div>
+              <button class="btn" id="openLibBtn"><svg class="ic"><use href="#i-folder"/></svg>打开资源库文件夹</button>
+              <button class="btn" id="refreshLibBtn"><svg class="ic"><use href="#i-refresh"/></svg>刷新资源列表</button>
+            </div>
+
+            <div class="seg" id="libSeg">
+              <button class="active" data-seg="local">本机资源</button>
+              <button data-seg="official">官方版本</button>
+            </div>
+
+            <div id="libLocal">
+              <table>
+                <thead><tr><th>游戏ZIP</th><th>可用版本</th><th>状态</th><th class="mono">ZIP大小</th></tr></thead>
+                <tbody id="zipRows"></tbody>
+              </table>
+              <div class="empty" id="zipEmpty">
+                <span class="voxel gray"><i class="t"></i><i class="l"></i><i class="r"></i></span>
+                <b>资源库还是空的</b>
+                <p>把完整游戏 ZIP 放进 game-library 文件夹，或切到官方版本联网下载</p>
+              </div>
+
+              <hr class="hairline" style="margin:22px 0 18px">
+              <div class="sec-label"><b>NEW</b>创建独立实例 / CREATE INSTANCE</div>
+              <div class="form-grid">
+                <div class="field">
+                  <label>默认保存位置</label>
+                  <div class="ctl"><input type="text" class="mono" id="instLoc"><button class="btn sm" id="browseInstLocBtn"><svg class="ic"><use href="#i-folder"/></svg>浏览</button></div>
+                </div>
+                <div class="field">
+                  <label for="libVersion">启动版本</label>
+                  <div class="ctl"><select id="libVersion" class="mono"></select></div>
+                </div>
+                <div class="field">
+                  <label>实例名称</label>
+                  <div class="ctl"><input type="text" id="instNameInput" placeholder="输入实例名称"></div>
+                </div>
+                <div class="field">
+                  <label for="loaderSel">模组加载器</label>
+                  <div class="ctl"><select id="loaderSel"><option>不安装（原版）</option><option>Fabric</option><option>Forge</option><option>NeoForge</option></select></div>
+                </div>
+                <div class="field">
+                  <label>加载器版本</label>
+                  <div class="ctl"><select class="mono" id="loaderVer" disabled></select></div>
+                </div>
+                <div class="field">
+                  <label>同时安装 Fabric API</label>
+                  <div class="ctl">
+                    <label class="check"><input type="checkbox" id="fabricApi" disabled>安装</label>
+                    <select class="mono" id="fabricApiVer" disabled style="flex:1"></select>
+                  </div>
+                </div>
+              </div>
+              <div class="form-foot">
+                <button class="btn primary" id="createInstBtn" style="height:40px;padding:0 22px" disabled><svg class="ic"><use href="#i-plus"/></svg>创建独立实例</button>
+                <span class="note" id="pkgStatus">创建实例不会修改原始 ZIP。</span>
+              </div>
+            </div>
+
+            <div id="libOfficial" hidden>
+              <div class="mtoolbar" style="padding:16px 0 0">
+                <div class="search"><svg class="ic"><use href="#i-search"/></svg><input type="text" id="offSearch" placeholder="搜索版本"></div>
+                <select id="offType" style="width:130px"><option>正式版</option><option>快照版</option><option>旧版本</option><option>全部</option></select>
+                <span class="grow"></span>
+                <button class="btn" id="offLoadBtn"><svg class="ic"><use href="#i-globe"/></svg>获取官方版本列表</button>
+              </div>
+              <table style="margin-top:12px">
+                <thead><tr><th>官方版本</th><th>类型</th><th class="mono">发布时间</th><th>本机状态</th></tr></thead>
+                <tbody id="offRows"></tbody>
+              </table>
+              <div class="empty" id="offEmpty">
+                <span class="voxel gray"><i class="t"></i><i class="l"></i><i class="r"></i></span>
+                <b>官方版本列表将在联网后显示</b>
+                <p>联网仅用于安装 · 本机资源始终可离线创建实例</p>
+              </div>
+              <div class="off-foot">
+                <span class="note" id="offStatus"></span>
+                <button class="btn primary" id="offDownloadBtn" disabled><svg class="ic"><use href="#i-import"/></svg>下载所选版本</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ════ 资源管理 ════ -->
+        <section class="page" id="page-manage">
+          <div class="mtabs" id="mtabs">
+            <button class="active" data-mtab="mods">模组管理</button>
+            <button data-mtab="shaders">光影包</button>
+            <button data-mtab="packs">材质包</button>
+            <button data-mtab="maint">实例维护</button>
+          </div>
+
+          <div class="mpanel active" id="mtab-mods">
+            <div class="mctx">
+              <span class="lab">当前游戏</span><span class="mono" id="ctxInst-0">—</span>
+              <span class="sep"></span>
+              <span class="lab">mods 路径</span><span class="mono" id="ctxLoc-0" title="相对当前实例目录">.\mods</span>
+            </div>
+            <div class="mtoolbar">
+              <div class="search"><svg class="ic"><use href="#i-search"/></svg><input type="text" id="search-0" placeholder="搜索文件名"></div>
+              <span class="grow"></span>
+              <button class="btn" data-cmd="contentRefresh" data-tab="0"><svg class="ic"><use href="#i-refresh"/></svg>刷新</button>
+              <button class="btn primary" data-cmd="contentImport" data-tab="0"><svg class="ic"><use href="#i-import"/></svg>导入文件</button>
+              <button class="btn" data-cmd="contentOpen" data-tab="0"><svg class="ic"><use href="#i-folder"/></svg>打开文件夹</button>
+            </div>
+            <div class="mtable-wrap">
+              <div class="dropzone" data-drop="0">
+                <table>
+                  <thead><tr><th style="width:46%">文件名</th><th>信息</th><th class="mono" style="width:130px">大小</th></tr></thead>
+                  <tbody id="files-0"></tbody>
+                </table>
+                <div class="empty" id="empty-0">
+                  <span class="voxel gray"><i class="t"></i><i class="l"></i><i class="r"></i></span>
+                  <b>这里还没有匹配的文件</b>
+                  <p>可以点击导入文件，或直接拖入对应文件</p>
+                </div>
+              </div>
+            </div>
+            <div class="mactions">
+              <button class="btn" id="auditBtn"><svg class="ic"><use href="#i-shield"/></svg>检查依赖与冲突</button>
+              <button class="btn" id="updatesBtn"><svg class="ic"><use href="#i-refresh"/></svg>检查更新</button>
+              <button class="btn" id="browseModsBtn"><svg class="ic"><use href="#i-globe"/></svg>在线搜索兼容模组</button>
+              <button class="btn" data-cmd="exportLan"><svg class="ic"><use href="#i-export"/></svg>导出联机整合包</button>
+              <span class="note">按当前实例版本与加载器筛选，<br>在线操作仅在点击后联网。</span>
+            </div>
+          </div>
+
+          <div class="mpanel" id="mtab-shaders">
+            <div class="mctx">
+              <span class="lab">当前游戏</span><span class="mono" id="ctxInst-1">—</span>
+              <span class="sep"></span>
+              <span class="lab">光影包路径</span><span class="mono" id="ctxLoc-1" title="相对当前实例目录">.\shaderpacks</span>
+            </div>
+            <div class="mtoolbar">
+              <div class="search"><svg class="ic"><use href="#i-search"/></svg><input type="text" id="search-1" placeholder="搜索文件名"></div>
+              <span class="grow"></span>
+              <button class="btn" data-cmd="contentRefresh" data-tab="1"><svg class="ic"><use href="#i-refresh"/></svg>刷新</button>
+              <button class="btn primary" data-cmd="contentImport" data-tab="1"><svg class="ic"><use href="#i-import"/></svg>导入文件</button>
+              <button class="btn" data-cmd="contentOpen" data-tab="1"><svg class="ic"><use href="#i-folder"/></svg>打开文件夹</button>
+            </div>
+            <div class="mtable-wrap">
+              <div class="dropzone" data-drop="1">
+                <table><thead><tr><th style="width:46%">文件名</th><th>信息</th><th class="mono" style="width:130px">大小</th></tr></thead><tbody id="files-1"></tbody></table>
+                <div class="empty" id="empty-1">
+                  <span class="voxel gray"><i class="t"></i><i class="l"></i><i class="r"></i></span>
+                  <b>这里还没有匹配的文件</b>
+                  <p>可以点击导入文件，或直接拖入对应文件</p>
+                </div>
+              </div>
+            </div>
+            <div class="mactions">
+              <button class="btn" data-cmd="exportLan"><svg class="ic"><use href="#i-export"/></svg>导出联机整合包</button>
+              <span class="note">文件保存在当前实例目录，离线可用。</span>
+            </div>
+          </div>
+
+          <div class="mpanel" id="mtab-packs">
+            <div class="mctx">
+              <span class="lab">当前游戏</span><span class="mono" id="ctxInst-2">—</span>
+              <span class="sep"></span>
+              <span class="lab">材质包路径</span><span class="mono" id="ctxLoc-2" title="相对当前实例目录">.\resourcepacks</span>
+            </div>
+            <div class="mtoolbar">
+              <div class="search"><svg class="ic"><use href="#i-search"/></svg><input type="text" id="search-2" placeholder="搜索文件名"></div>
+              <span class="grow"></span>
+              <button class="btn" data-cmd="contentRefresh" data-tab="2"><svg class="ic"><use href="#i-refresh"/></svg>刷新</button>
+              <button class="btn primary" data-cmd="contentImport" data-tab="2"><svg class="ic"><use href="#i-import"/></svg>导入文件</button>
+              <button class="btn" data-cmd="contentOpen" data-tab="2"><svg class="ic"><use href="#i-folder"/></svg>打开文件夹</button>
+            </div>
+            <div class="mtable-wrap">
+              <div class="dropzone" data-drop="2">
+                <table><thead><tr><th style="width:46%">文件名</th><th>信息</th><th class="mono" style="width:130px">大小</th></tr></thead><tbody id="files-2"></tbody></table>
+                <div class="empty" id="empty-2">
+                  <span class="voxel gray"><i class="t"></i><i class="l"></i><i class="r"></i></span>
+                  <b>这里还没有匹配的文件</b>
+                  <p>可以点击导入文件，或直接拖入对应文件</p>
+                </div>
+              </div>
+            </div>
+            <div class="mactions">
+              <button class="btn" data-cmd="exportLan"><svg class="ic"><use href="#i-export"/></svg>导出联机整合包</button>
+              <span class="note">文件保存在当前实例目录，离线可用。</span>
+            </div>
+          </div>
+
+          <div class="mpanel" id="mtab-maint">
+            <div class="pad">
+              <div class="sec-label"><b>MAINT</b>实例维护 / INSTANCE</div>
+              <div class="note" id="maintInst" style="margin-top:10px">当前实例：未选择</div>
+              <div class="maint-row" style="margin-top:14px">
+                <h3>实例目录</h3>
+                <div class="desc">打开当前实例的游戏目录。</div>
+                <button class="btn" id="maintOpenBtn"><svg class="ic"><use href="#i-folder"/></svg>打开文件夹</button>
+              </div>
+              <div class="maint-row">
+                <h3>复制实例</h3>
+                <div class="desc">为当前实例创建一份独立副本。</div>
+                <button class="btn" data-maint="copy"><svg class="ic"><use href="#i-plus"/></svg>复制实例</button>
+              </div>
+              <div class="maint-row">
+                <h3>导出整合包</h3>
+                <div class="desc">导出当前实例为整合包，默认不包含存档。</div>
+                <button class="btn" data-maint="export"><svg class="ic"><use href="#i-export"/></svg>导出整合包</button>
+              </div>
+              <div class="maint-row">
+                <h3>备份存档</h3>
+                <div class="desc">单独备份当前实例的存档。</div>
+                <button class="btn" data-maint="backup"><svg class="ic"><use href="#i-shield"/></svg>备份存档</button>
+              </div>
+              <div class="maint-row">
+                <h3>检查缺失文件</h3>
+                <div class="desc">核对游戏文件完整性，列出缺失项。</div>
+                <button class="btn" data-maint="check"><svg class="ic"><use href="#i-search"/></svg>检查缺失文件</button>
+              </div>
+              <div class="maint-row" style="border-bottom:0">
+                <h3>修复缺失文件</h3>
+                <div class="desc">优先使用本机 game-library 资源修复；不会替换模组、配置或存档。</div>
+                <button class="btn" data-maint="repair"><svg class="ic"><use href="#i-refresh"/></svg>修复缺失文件</button>
+              </div>
+              <pre class="maint-result" id="maintResult">选择一个实例后，可以检查文件或创建副本。</pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- ════ 局域网联机 ════ -->
+        <section class="page" id="page-lan">
+          <div class="pad" style="padding-bottom:0">
+            <div class="lib-desc">在同一局域网内与朋友一起游戏。联机不经过互联网，离线身份可正常参与。</div>
+          </div>
+          <div class="two-col" style="margin-top:18px;border-top:1px solid var(--hair)">
+            <div class="lan-col">
+              <div class="sec-label"><b>HOST</b>本机房间</div>
+              <div class="lan-empty">
+                <div class="empty">
+                  <span class="voxel gray"><i class="t"></i><i class="l"></i><i class="r"></i></span>
+                  <b>尚未开放局域网房间</b>
+                  <p>启动游戏后，在游戏内选择「对局域网开放」</p>
+                  <button class="btn primary" data-goto="launch"><svg class="ic"><use href="#i-play"/></svg>去启动游戏</button>
+                </div>
+              </div>
+            </div>
+            <div class="lan-col">
+              <div class="sec-label"><b>JOIN</b>加入房间</div>
+              <div class="lan-empty">
+                <div class="empty">
+                  <span class="voxel gray"><i class="t"></i><i class="l"></i><i class="r"></i></span>
+                  <b>在联机面板中搜索房间</b>
+                  <p>确认双方处于同一局域网，然后搜索并加入</p>
+                  <button class="btn" data-cmd="showLan"><svg class="ic"><use href="#i-lan"/></svg>打开联机面板</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="pad" style="padding-top:14px">
+            <div class="page-note"><svg class="ic"><use href="#i-info"/></svg>仅扫描本地局域网，不经过互联网；导出联机整合包可让双方资源保持一致。</div>
+          </div>
+        </section>
+
+        <!-- ════ 设置 ════ -->
+        <section class="page" id="page-settings">
+          <div class="pad">
+            <div class="sec-label"><b>SET 01</b>启动器设置</div>
+            <div class="page-note" style="margin:10px 0 6px"><svg class="ic"><use href="#i-info"/></svg>修改后立即生效并在下次启动时保持。</div>
+            <div class="set-row">
+              <div><h3>默认保存位置</h3><div class="desc">新实例的默认保存目录</div></div>
+              <div class="val mono" id="defaultLocVal">—</div>
+              <button class="btn sm" id="browseDefLocBtn"><svg class="ic"><use href="#i-folder"/></svg>浏览</button>
+            </div>
+            <div class="set-row">
+              <div><h3>全局默认 · 内存分配</h3><div class="desc">自动分配 / 自定义，作用于未单独配置的实例</div></div>
+              <div class="val mono" id="memVal">—</div>
+              <button class="btn sm" data-goto="launch" data-flash="specMem">调整</button>
+            </div>
+            <div class="set-row">
+              <div><h3>自定义启动分辨率</h3><div class="desc">全局默认窗口尺寸</div></div>
+              <div class="val mono" id="resVal">1280×720</div>
+              <button class="btn sm" data-goto="launch" data-flash="specWin">调整</button>
+            </div>
+            <div class="set-row">
+              <div><h3>Java 自动检查 / 下载部署</h3><div class="desc">启动前自动检查 Java 环境，缺失时下载部署</div></div>
+              <div class="val">已开启</div>
+              <label class="switch"><input type="checkbox" checked disabled aria-label="Java 自动检查"></label>
+            </div>
+            <div class="set-row">
+              <div><h3>界面语言</h3><div class="desc">切换后立即生效，并在下次启动时保持</div></div>
+              <div class="val" id="langVal">中文（简体）</div>
+              <div class="lang-seg" id="langSeg" role="group" aria-label="界面语言">
+                <button type="button" class="active" data-lang="zh">中文</button>
+                <button type="button" data-lang="en">English</button>
+              </div>
+            </div>
+
+            <div class="sec-label" style="margin-top:26px"><b>SET 02</b>版本信息</div>
+            <div class="set-row" style="margin-top:6px">
+              <div><h3>启动器</h3></div><div class="val mono">Z启动器 · 离线版 1.6.0</div><span></span>
+            </div>
+            <div class="set-row">
+              <div><h3>平台</h3></div><div class="val mono">Windows x64</div><span></span>
+            </div>
+            <div class="set-row" style="border-bottom:0">
+              <div><h3>技术栈</h3></div><div class="val">C# WinForms + WebView2 界面 · Python 启动/安装逻辑</div><span></span>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(function(){
+  "use strict";
+  var BRIDGE=!!(window.chrome&&window.chrome.webview);
+  function send(cmd,extra){
+    if(!BRIDGE)return;
+    var m=extra||{};m.cmd=cmd;
+    window.chrome.webview.postMessage(JSON.stringify(m));
+  }
+  function $(id){return document.getElementById(id);}
+  function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+
+  /* ── 界面语言 ─────────────────────────────────────── */
+  var LANG="zh";
+  var EN={
+    "Z启动器":"ZLauncher","· 离线版 1.6.0":"· Offline 1.6.0",
+    "最小化":"Minimize","最大化":"Maximize","关闭":"Close",
+    "启动":"Launch","资源库":"Library","管理":"Manage","联机":"LAN","设置":"Settings",
+    "本地启动·离线身份 / 联网仅用于安装 / 第三方独立实例":"Local launch · offline identity / online only for installs / third-party instances",
+    "离线":"Offline","轻量 · 本地实例 · 独立配置":"Lightweight · Local instances · Independent config",
+    "游戏资源库":"Game Library","资源管理":"Resources","局域网联机":"LAN Play",
+    "玩家 / PLAYER":"PLAYER","游戏实例 / INSTANCE":"INSTANCE",
+    "玩家头像 · 点击右下角按钮可更换":"Player avatar · click the corner button to change",
+    "更换头像 · 非方形自动居中裁方，输出 256×256":"Change avatar · auto center-crop to square, 256×256 output",
+    "更换头像":"Change avatar",
+    "玩家 ID · 可自定义昵称":"Player ID · custom nickname","输入离线玩家 ID":"Enter offline player ID",
+    "实例缩略图占位 · 官方图待补":"Instance thumbnail placeholder · official art pending",
+    "未选择实例":"No instance selected","选择或创建游戏实例":"Select or create a game instance",
+    "创建新实例…":"Create new instance…","删除实例":"Delete instance","删除":"Delete",
+    "实例内存设置":"Instance memory","实例分辨率设置":"Instance resolution",
+    "离线身份：不能进正版验证服务器。本地启动 · 第三方独立实例，联网仅用于安装。":"Offline identity: cannot join authenticated servers. Local launch · third-party instances; online only for installs.",
+    "启动游戏":"Launch Game","新游戏":"New Game","导入整合包":"Import Modpack",
+    "本地游戏":"Local Game","扫描版本":"Scan Versions","完整游戏目录":"Full game directory","浏览":"Browse","游戏版本":"Game version",
+    "全局默认 · 内存分配":"Global Default · Memory","自动分配":"Auto","自定义":"Custom","自动":"Auto",
+    "全局默认预览":"Global default preview","已使用内存":"Memory in use","分配滑块":"Allocation slider",
+    "全局默认 · 窗口与启动":"Global Default · Window & Launch","自定义启动分辨率":"Custom launch resolution",
+    "默认 1280×720":"Default 1280×720","宽度":"Width","高度":"Height",
+    "Java 环境":"Java environment","Java 自动检查 / 下载部署":"Java auto-check / download & deploy",
+    "完整游戏 ZIP 放进":"Put full game ZIPs into the","文件夹；资源 ZIP 始终保持原样。":"folder; resource ZIPs stay untouched.",
+    "创建实例不会修改原始 ZIP。":"Creating instances never modifies the original ZIPs.",
+    "打开资源库文件夹":"Open library folder","刷新资源列表":"Refresh list",
+    "本机资源":"Local resources","官方版本":"Official versions",
+    "游戏ZIP":"Game ZIP","可用版本":"Version","状态":"Status","ZIP大小":"ZIP size","可创建实例":"Instance-ready",
+    "资源库还是空的":"Library is empty","把完整游戏 ZIP 放进 game-library 文件夹，或切到官方版本联网下载":"Put full game ZIPs into game-library, or fetch official versions online",
+    "创建独立实例 / CREATE INSTANCE":"CREATE INSTANCE",
+    "默认保存位置":"Default save location","启动版本":"Launch version","实例名称":"Instance name","输入实例名称":"Enter instance name",
+    "模组加载器":"Mod loader","不安装（原版）":"Vanilla (no loader)","加载器版本":"Loader version",
+    "同时安装 Fabric API":"Also install Fabric API","安装":"Install","创建独立实例":"Create instance",
+    "搜索版本":"Search versions","获取官方版本列表":"Fetch official versions",
+    "官方版本列表将在联网后显示":"Official version list appears when online",
+    "联网仅用于安装 · 本机资源始终可离线创建实例":"Online only for installs · local resources always work offline",
+    "类型":"Type","发布时间":"Released","本机状态":"Local status","下载所选版本":"Download selected",
+    "正式版":"Release","快照版":"Snapshot","旧版本":"Old","全部":"All",
+    "模组管理":"Mods","光影包":"Shaders","材质包":"Resource Packs","实例维护":"Maintenance",
+    "当前游戏":"Current game","mods 路径":"mods path","光影包路径":"shaderpacks path","材质包路径":"resourcepacks path",
+    "相对当前实例目录":"Relative to current instance",
+    "搜索文件名":"Search file names","刷新":"Refresh","导入文件":"Import files","打开文件夹":"Open folder",
+    "文件名":"File name","信息":"Info","大小":"Size",
+    "这里还没有匹配的文件":"No matching files yet","可以点击导入文件，或直接拖入对应文件":"Import files, or drag them straight in",
+    "检查依赖与冲突":"Check deps & conflicts","检查更新":"Check updates","在线搜索兼容模组":"Search compatible mods online","导出联机整合包":"Export LAN modpack",
+    "按当前实例版本与加载器筛选，":"Filtered by instance version & loader;","在线操作仅在点击后联网。":"online actions connect only on click.",
+    "文件保存在当前实例目录，离线可用。":"Files live in the current instance directory; available offline.",
+    "实例维护 / INSTANCE":"MAINTENANCE","当前实例：未选择":"Current instance: none",
+    "实例目录":"Instance directory","打开当前实例的游戏目录。":"Open the current instance's game directory.",
+    "复制实例":"Copy instance","为当前实例创建一份独立副本。":"Create an independent copy of the current instance.",
+    "导出整合包":"Export modpack","导出当前实例为整合包，默认不包含存档。":"Export the instance as a modpack; saves excluded by default.",
+    "备份存档":"Back up saves","单独备份当前实例的存档。":"Back up the current instance's saves separately.",
+    "检查缺失文件":"Check missing files","核对游戏文件完整性，列出缺失项。":"Verify game file integrity and list missing items.",
+    "修复缺失文件":"Repair missing files","优先使用本机 game-library 资源修复；不会替换模组、配置或存档。":"Repairs from local game-library first; mods, configs and saves are never replaced.",
+    "选择一个实例后，可以检查文件或创建副本。":"Select an instance to check files or create a copy.",
+    "在同一局域网内与朋友一起游戏。联机不经过互联网，离线身份可正常参与。":"Play with friends on the same LAN. No internet involved; offline identities can join.",
+    "本机房间":"Host room","尚未开放局域网房间":"No LAN room open yet",
+    "启动游戏后，在游戏内选择「对局域网开放」":"After launching, choose “Open to LAN” in-game",
+    "去启动游戏":"Go launch","加入房间":"Join room","在联机面板中搜索房间":"Find rooms in the LAN panel",
+    "确认双方处于同一局域网，然后搜索并加入":"Make sure both sides are on the same LAN, then find & join",
+    "打开联机面板":"Open LAN panel",
+    "仅扫描本地局域网，不经过互联网；导出联机整合包可让双方资源保持一致。":"Scans the local LAN only, no internet; export a LAN modpack to keep resources in sync.",
+    "启动器设置":"Launcher settings","修改后立即生效并在下次启动时保持。":"Changes apply immediately and persist across launches.",
+    "新实例的默认保存目录":"Default directory for new instances",
+    "自动分配 / 自定义，作用于未单独配置的实例":"Auto / custom; applies to instances without overrides",
+    "调整":"Adjust","全局默认窗口尺寸":"Global default window size",
+    "启动前自动检查 Java 环境，缺失时下载部署":"Auto-check Java before launch; download & deploy if missing",
+    "已开启":"Enabled","Java 自动检查":"Java auto-check",
+    "界面语言":"Interface language","切换后立即生效，并在下次启动时保持":"Applies immediately and persists across launches",
+    "中文（简体）":"Chinese (Simplified)",
+    "版本信息":"Version info","启动器":"Launcher","Z启动器 · 离线版 1.6.0":"ZLauncher · Offline 1.6.0",
+    "平台":"Platform","技术栈":"Tech stack",
+    "C# WinForms + WebView2 界面 · Python 启动/安装逻辑":"C# WinForms + WebView2 UI · Python launch/install logic",
+    "处理中…":"Working…","取消":"Cancel"
+  };
+  var CRUMB={launch:"LAUNCH / SPEC-SHEET",library:"GAME LIBRARY / LOCAL ZIP",manage:"RESOURCES / INSTANCE",lan:"LAN / LOCAL NETWORK",settings:"SETTINGS / PERSISTENT"};
+  var titles={launch:"启动",library:"游戏资源库",manage:"资源管理",lan:"局域网联机",settings:"设置"};
+  function tr(s){return LANG==="en"?(EN[s]||s):s;}
+  var origText=new WeakMap(),origAttr=new WeakMap();
+  function applyI18n(){
+    var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+    while(w.nextNode()){
+      var n=w.currentNode,p=n.parentNode;
+      if(!p||p.nodeName==="SCRIPT"||p.nodeName==="STYLE")continue;
+      if(!origText.has(n))origText.set(n,n.nodeValue);
+      var o=origText.get(n),t=o.trim();
+      if(!t)continue;
+      var v=LANG==="en"?(EN[t]||t):t;
+      n.nodeValue=o.replace(t,v);
+    }
+    document.querySelectorAll("[placeholder],[title],[aria-label]").forEach(function(el){
+      ["placeholder","title","aria-label"].forEach(function(a){
+        if(!el.hasAttribute(a))return;
+        var m=origAttr.get(el);if(!m){m={};origAttr.set(el,m);}
+        if(!(a in m))m[a]=el.getAttribute(a);
+        var o=m[a];
+        el.setAttribute(a,LANG==="en"?(EN[o]||o):o);
+      });
+    });
+    var cur=document.querySelector(".page.active");
+    var id=cur?cur.id.replace("page-",""):"launch";
+    $("pageTitle").textContent=tr(titles[id]);
+    $("pageCrumb").textContent=CRUMB[id];
+    $("langVal").textContent=tr(LANG==="en"?"English":"中文（简体）");
+    document.documentElement.lang=LANG==="en"?"en":"zh-CN";
+  }
+
+  /* ── 页面切换 ─────────────────────────────────────── */
+  function go(id){
+    document.querySelectorAll(".page").forEach(function(p){p.classList.toggle("active",p.id==="page-"+id);});
+    document.querySelectorAll(".rail-btn").forEach(function(b){b.classList.toggle("active",b.dataset.page===id);});
+    $("pageTitle").textContent=tr(titles[id]);
+    $("pageCrumb").textContent=CRUMB[id];
+    if(id==="manage")send("contentTab",{tab:curMtab()+2});
+  }
+  function curMtab(){
+    var b=document.querySelector("#mtabs button.active");
+    return b?["mods","shaders","packs","maint"].indexOf(b.dataset.mtab):0;
+  }
+  document.querySelectorAll(".rail-btn").forEach(function(b){
+    b.addEventListener("click",function(){go(b.dataset.page);});
+  });
+  function flash(id){
+    var el=$(id);if(!el)return;
+    el.classList.add("flash");
+    setTimeout(function(){el.classList.remove("flash");},900);
+  }
+  document.querySelectorAll("[data-goto]").forEach(function(b){
+    b.addEventListener("click",function(){
+      go(b.dataset.goto);
+      if(b.dataset.flash)flash(b.dataset.flash);
+      closeInst();
+    });
+  });
+  document.querySelectorAll("[data-flash]").forEach(function(b){
+    if(b.dataset.goto)return;
+    b.addEventListener("click",function(){flash(b.dataset.flash);});
+  });
+
+  /* ── 标题栏窗口控制 ───────────────────────────────── */
+  $("tbMin").addEventListener("click",function(){send("win:min");});
+  $("tbMax").addEventListener("click",function(){send("win:max");});
+  $("tbClose").addEventListener("click",function(){send("win:close");});
+  $("titlebar").addEventListener("mousedown",function(e){
+    if(e.target.closest(".tb-btn"))return;
+    send("win:drag");
+  });
+  $("titlebar").addEventListener("dblclick",function(e){
+    if(e.target.closest(".tb-btn"))return;
+    send("win:max");
+  });
+
+  /* ── 实例选择器 ───────────────────────────────────── */
+  var inst=$("instSelect"),instSig="";
+  function closeInst(){inst.classList.remove("open");}
+  $("instBtn").addEventListener("click",function(e){e.stopPropagation();inst.classList.toggle("open");});
+  document.addEventListener("click",function(e){if(!inst.contains(e.target))closeInst();});
+  $("instMenu").addEventListener("click",function(e){
+    var del=e.target.closest("[data-del]");
+    if(del){send("deleteProfile",{i:+del.dataset.del});closeInst();return;}
+    var it=e.target.closest("[data-pi]");
+    if(it){send("selectProfile",{i:+it.dataset.pi});closeInst();return;}
+    if(e.target.closest("[data-new]")){send("newGame");closeInst();go("library");}
+  });
+  function renderProfiles(S){
+    var sig=JSON.stringify([S.profiles,S.selIdx,LANG]);
+    if(sig===instSig)return;
+    instSig=sig;
+    var sel=S.selIdx>=0?S.profiles[S.selIdx]:null;
+    $("instName").textContent=sel?sel.name:tr("未选择实例");
+    $("instVer").textContent=sel?(sel.version+" · "+sel.source):tr("选择或创建游戏实例");
+    var h="";
+    S.profiles.forEach(function(p,i){
+      h+='<button type="button" data-pi="'+i+'">'
+        +'<svg class="ic" style="color:'+(i===S.selIdx?"var(--blue)":"var(--sub)")+'"><use href="#'+(i===S.selIdx?"i-check":"i-cube")+'"/></svg>'
+        +esc(p.name)+' <span class="mono">'+esc(p.version)+'</span>'
+        +'<span class="inst-del" data-del="'+i+'" title="'+esc(tr("删除实例"))+'">'+esc(tr("删除"))+'</span></button>';
+    });
+    h+='<button type="button" data-new="1"><svg class="ic"><use href="#i-plus"/></svg>'+esc(tr("创建新实例…"))+'</button>';
+    $("instMenu").innerHTML=h;
+  }
+
+  /* ── 启动页命令 ───────────────────────────────────── */
+  $("launchBtn").addEventListener("click",function(){send("launch");});
+  $("newGameBtn").addEventListener("click",function(){send("newGame");go("library");});
+  $("importPackBtn").addEventListener("click",function(){send("importPack");});
+  $("instMemBtn").addEventListener("click",function(){send("instanceSettings");flash("specMem");});
+  $("instResBtn").addEventListener("click",function(){send("instanceSettings");flash("specWin");});
+  $("scanBtn").addEventListener("click",function(){send("scanVersions");});
+  $("browseRootBtn").addEventListener("click",function(){send("browseRoot");});
+  $("playerId").addEventListener("change",function(){send("setName",{name:this.value});});
+  $("gameVer").addEventListener("change",function(){send("setVersion",{v:this.value});});
+  $("cancelOpBtn").addEventListener("click",function(){send("cancelOp");});
+
+  /* ── 内存 / 分辨率 ────────────────────────────────── */
+  var range=$("memRange");
+  $("memAuto").addEventListener("change",function(){if(this.checked)send("setMemMode",{custom:false});});
+  $("memCustom").addEventListener("change",function(){if(this.checked)send("setMemMode",{custom:true});});
+  range.addEventListener("input",function(){
+    $("memNum").textContent=this.value;
+    $("memRangeVal").textContent=this.value+" MB";
+  });
+  range.addEventListener("change",function(){send("setMemMb",{mb:+this.value});});
+  function pushRes(){send("setRes",{custom:$("customRes").checked,w:+$("resW").value||1280,h:+$("resH").value||720});}
+  $("customRes").addEventListener("change",pushRes);
+  $("resW").addEventListener("change",pushRes);
+  $("resH").addEventListener("change",pushRes);
+
+  /* ── 资源库 ───────────────────────────────────────── */
+  $("openLibBtn").addEventListener("click",function(){send("openLibraryFolder");});
+  $("refreshLibBtn").addEventListener("click",function(){send("refreshPackages");});
+  document.querySelectorAll("#libSeg button").forEach(function(b){
+    b.addEventListener("click",function(){
+      send("libMode",{official:b.dataset.seg==="official"});
+    });
+  });
+  var zipSig="";
+  $("zipRows").addEventListener("click",function(e){
+    var r=e.target.closest("tr[data-pi]");
+    if(r)send("selectPackage",{i:+r.dataset.pi});
+  });
+  function renderPackages(S){
+    var sig=JSON.stringify([S.packages,S.pkgSel,LANG]);
+    if(sig!==zipSig){
+      zipSig=sig;
+      var h="";
+      S.packages.forEach(function(p,i){
+        h+='<tr class="pick'+(i===S.pkgSel?" selected":"")+'" data-pi="'+i+'">'
+          +'<td class="mono">'+esc(p.file)+'</td><td class="mono">'+esc(p.versions)+'</td>'
+          +'<td>'+(p.valid?'<span class="status-ok"><svg class="ic"><use href="#i-check"/></svg>'+esc(p.status)+'</span>':esc(p.status))+'</td>'
+          +'<td class="mono">'+esc(p.size)+'</td></tr>';
+      });
+      $("zipRows").innerHTML=h;
+      $("zipEmpty").hidden=S.packages.length>0;
+    }
+    setSelect($("libVersion"),S.pkgVersions,S.pkgVersion);
+    if(document.activeElement!==$("instLoc"))$("instLoc").value=S.instLoc;
+    if(document.activeElement!==$("instNameInput"))$("instNameInput").value=S.instName;
+    if(document.activeElement!==$("loaderSel"))$("loaderSel").selectedIndex=Math.max(0,S.loaderIdx);
+    setSelect($("loaderVer"),S.loaderVersions,S.loaderVersion);
+    $("loaderVer").disabled=S.loaderIdx===0||!S.loaderEnabled;
+    $("fabricApi").checked=S.fabricChecked;
+    $("fabricApi").disabled=!S.fabricEnabled;
+    setSelect($("fabricApiVer"),S.fabricVersions,S.fabricVersion);
+    $("fabricApiVer").disabled=!S.fabricEnabled||!S.fabricChecked;
+    $("createInstBtn").disabled=!S.createEnabled||S.busy;
+    $("pkgStatus").textContent=S.pkgStatus||tr("创建实例不会修改原始 ZIP。");
+  }
+  $("browseInstLocBtn").addEventListener("click",function(){send("browseInstanceLocation");});
+  $("instLoc").addEventListener("change",function(){send("setInstanceLocation",{t:this.value});});
+  $("instNameInput").addEventListener("change",function(){send("setInstanceName",{t:this.value});});
+  $("libVersion").addEventListener("change",function(){send("setPackageVersion",{v:this.value});});
+  $("loaderSel").addEventListener("change",function(){send("setLoader",{i:this.selectedIndex});});
+  $("loaderVer").addEventListener("change",function(){send("setLoaderVersion",{v:this.value});});
+  $("fabricApi").addEventListener("change",function(){send("setFabricApi",{on:this.checked});});
+  $("fabricApiVer").addEventListener("change",function(){send("setFabricApiVersion",{v:this.value});});
+  $("createInstBtn").addEventListener("click",function(){send("createInstance");});
+
+  /* ── 官方版本 ─────────────────────────────────────── */
+  var offSig="";
+  $("offLoadBtn").addEventListener("click",function(){send("officialLoad");});
+  $("offDownloadBtn").addEventListener("click",function(){send("officialDownload");});
+  var offSearchTimer=null;
+  $("offSearch").addEventListener("input",function(){
+    var q=this.value;
+    clearTimeout(offSearchTimer);
+    offSearchTimer=setTimeout(function(){send("officialSearch",{q:q});},200);
+  });
+  $("offType").addEventListener("change",function(){send("officialType",{i:this.selectedIndex});});
+  $("offRows").addEventListener("click",function(e){
+    var r=e.target.closest("tr[data-oid]");
+    if(r)send("selectOfficial",{id:r.dataset.oid});
+  });
+  function renderOfficial(S){
+    var o=S.official;
+    document.querySelectorAll("#libSeg button").forEach(function(b){
+      b.classList.toggle("active",(b.dataset.seg==="official")===o.mode);
+    });
+    $("libLocal").hidden=o.mode;
+    $("libOfficial").hidden=!o.mode;
+    var sig=JSON.stringify([o.rows,o.selId]);
+    if(sig!==offSig){
+      offSig=sig;
+      var h="";
+      o.rows.forEach(function(r){
+        h+='<tr class="pick'+(r.id===o.selId?" selected":"")+'" data-oid="'+esc(r.id)+'">'
+          +'<td class="mono">'+esc(r.id)+'</td><td>'+esc(r.type)+'</td>'
+          +'<td class="mono">'+esc(r.time)+'</td><td>'+esc(r.local)+'</td></tr>';
+      });
+      $("offRows").innerHTML=h;
+      $("offEmpty").hidden=o.rows.length>0;
+    }
+    if(document.activeElement!==$("offSearch"))$("offSearch").value=$("offSearch").value; /* keep user query */
+    if(document.activeElement!==$("offType"))$("offType").selectedIndex=Math.max(0,o.typeIdx);
+    $("offStatus").textContent=o.status;
+    $("offLoadBtn").disabled=o.loading||S.busy;
+    $("offDownloadBtn").disabled=!o.dlEnabled||S.busy;
+  }
+
+  /* ── 资源管理 ─────────────────────────────────────── */
+  document.querySelectorAll("#mtabs button").forEach(function(b){
+    b.addEventListener("click",function(){
+      document.querySelectorAll("#mtabs button").forEach(function(x){x.classList.toggle("active",x===b);});
+      document.querySelectorAll(".mpanel").forEach(function(p){p.classList.toggle("active",p.id==="mtab-"+b.dataset.mtab);});
+      var idx=["mods","shaders","packs","maint"].indexOf(b.dataset.mtab);
+      send("contentTab",{tab:idx+2});
+    });
+  });
+  document.querySelectorAll("[data-cmd]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var extra={};
+      if(b.dataset.tab!==undefined)extra.tab=+b.dataset.tab;
+      send(b.dataset.cmd,extra);
+    });
+  });
+  document.querySelectorAll("[data-maint]").forEach(function(b){
+    b.addEventListener("click",function(){send("maint",{action:b.dataset.maint});});
+  });
+  $("maintOpenBtn").addEventListener("click",function(){send("maintOpen");});
+  $("auditBtn").addEventListener("click",function(){send("auditMods");});
+  $("updatesBtn").addEventListener("click",function(){send("checkUpdates");});
+  $("browseModsBtn").addEventListener("click",function(){send("browseMods");});
+  var fileSig=["","",""];
+  function renderContent(S){
+    for(var i=0;i<3;i++){
+      var c=S.content[i]||{instance:"",location:"",files:[]};
+      $("ctxInst-"+i).textContent=c.instance||"—";
+      if(c.location)$("ctxLoc-"+i).textContent=c.location;
+      var sig=JSON.stringify(c.files);
+      if(sig!==fileSig[i]){
+        fileSig[i]=sig;
+        var h="";
+        c.files.forEach(function(f,j){
+          h+='<tr class="pick" data-fi="'+j+'"><td class="mono">'+esc(f.name)+'</td><td>'+esc(f.info)+'</td><td class="mono">'+esc(f.size)+'</td></tr>';
+        });
+        $("files-"+i).innerHTML=h;
+        $("empty-"+i).hidden=c.files.length>0;
+      }
+    }
+    $("maintInst").textContent=S.maint.instance||tr("当前实例：未选择");
+    $("maintResult").textContent=S.maint.result||tr("选择一个实例后，可以检查文件或创建副本。");
+  }
+  for(var si=0;si<3;si++)(function(i){
+    var t=null;
+    $("search-"+i).addEventListener("input",function(){
+      var q=this.value;
+      clearTimeout(t);
+      t=setTimeout(function(){send("contentSearch",{tab:i,q:q});},200);
+    });
+    $("files-"+i).addEventListener("dblclick",function(e){
+      var r=e.target.closest("tr[data-fi]");
+      if(r)send("contentReveal",{tab:i,i:+r.dataset.fi});
+    });
+  })(si);
+  document.querySelectorAll(".dropzone").forEach(function(z){
+    var tab=+z.dataset.drop;
+    z.addEventListener("dragover",function(e){e.preventDefault();z.classList.add("drag");});
+    z.addEventListener("dragleave",function(){z.classList.remove("drag");});
+    z.addEventListener("drop",function(e){
+      e.preventDefault();z.classList.remove("drag");
+      var paths=[];
+      if(e.dataTransfer&&e.dataTransfer.files){
+        for(var i=0;i<e.dataTransfer.files.length;i++){
+          var f=e.dataTransfer.files[i];
+          if(f.path)paths.push(f.path);
+        }
+      }
+      if(paths.length)send("contentDrop",{tab:tab,paths:paths});
+      else send("contentImport",{tab:tab});
+    });
+  });
+
+  /* ── 设置 / 语言 ──────────────────────────────────── */
+  $("browseDefLocBtn").addEventListener("click",function(){send("browseDefaultLocation");});
+  document.querySelectorAll("#langSeg button").forEach(function(b){
+    b.addEventListener("click",function(){
+      var en=b.dataset.lang==="en";
+      send("setLang",{en:en});
+      LANG=en?"en":"zh";
+      document.querySelectorAll("#langSeg button").forEach(function(x){x.classList.toggle("active",x===b);});
+      applyI18n();
+      if(S)render();
+    });
+  });
+
+  /* ── 头像：默认启动器图标，右下角上传（裁方 256×256）── */
+  var avatarImg=$("avatarImg"),avatarFile=$("avatarFile"),defaultAvatar=avatarImg.getAttribute("src");
+  $("avatarBtn").addEventListener("click",function(){avatarFile.click();});
+  avatarImg.addEventListener("dblclick",function(){
+    avatarImg.src=defaultAvatar;
+    try{localStorage.removeItem("zavatar");}catch(e){}
+  });
+  avatarFile.addEventListener("change",function(){
+    var f=avatarFile.files&&avatarFile.files[0];
+    avatarFile.value="";
+    if(!f||f.type.indexOf("image/")!==0)return;
+    var url=URL.createObjectURL(f),im=new Image();
+    im.onload=function(){
+      var side=Math.min(im.naturalWidth,im.naturalHeight),
+          sx=(im.naturalWidth-side)/2,sy=(im.naturalHeight-side)/2,
+          c=document.createElement("canvas");
+      c.width=256;c.height=256;
+      c.getContext("2d").drawImage(im,sx,sy,side,side,0,0,256,256);
+      var data=c.toDataURL("image/png");
+      avatarImg.src=data;
+      try{localStorage.setItem("zavatar",data);}catch(e){}
+      URL.revokeObjectURL(url);
+    };
+    im.onerror=function(){URL.revokeObjectURL(url);};
+    im.src=url;
+  });
+  try{var saved=localStorage.getItem("zavatar");if(saved)avatarImg.src=saved;}catch(e){}
+
+  /* ── 状态渲染 ─────────────────────────────────────── */
+  var S=null;
+  function setSelect(el,items,value){
+    var sig=JSON.stringify(items);
+    if(el.dataset.sig!==sig){
+      el.dataset.sig=sig;
+      var h="";
+      (items||[]).forEach(function(v){h+="<option>"+esc(v)+"</option>";});
+      el.innerHTML=h;
+    }
+    if(document.activeElement!==el&&value!=null)el.value=value;
+  }
+  function setIfIdle(el,v){if(document.activeElement!==el)el.value=v;}
+  function render(){
+    if(!S)return;
+    renderProfiles(S);
+    setIfIdle($("playerId"),S.name);
+    $("rootPath").textContent=S.root||"—";
+    $("rootPath").title=S.root||"";
+    setSelect($("gameVer"),S.versions,S.version);
+    /* 内存 */
+    $("memAuto").checked=!S.memCustom;
+    $("memCustom").checked=S.memCustom;
+    $("memNum").textContent=S.memAlloc;
+    $("memTag").textContent=tr(S.memCustom?"自定义":"自动");
+    var used=Math.max(0,S.memTotal-S.memAvail);
+    $("memUsedNum").textContent=(used/1024).toFixed(1)+" / "+(S.memTotal/1024).toFixed(1)+" GB";
+    $("memFill").style.width=(S.memTotal>0?(used/S.memTotal*100):0)+"%";
+    var tg=Math.round(S.memTotal/1024),sp=$("memScale").children;
+    sp[1].textContent=Math.round(tg/4);sp[2].textContent=Math.round(tg/2);
+    sp[3].textContent=Math.round(tg*3/4);sp[4].textContent=tg+" GB";
+    range.max=S.memMax;
+    if(document.activeElement!==range)range.value=S.memMb;
+    range.disabled=!S.memCustom;
+    $("memRangeVal").textContent=S.memMb+" MB";
+    /* 分辨率 / Java */
+    $("customRes").checked=S.customRes;
+    setIfIdle($("resW"),S.width);setIfIdle($("resH"),S.height);
+    $("resW").disabled=!S.customRes;$("resH").disabled=!S.customRes;
+    $("javaText").textContent=S.java||tr("Java 自动检查 / 下载部署");
+    /* 资源库 / 官方 / 内容 / 维护 */
+    renderPackages(S);
+    renderOfficial(S);
+    renderContent(S);
+    /* 设置页 */
+    $("defaultLocVal").textContent=S.instLoc||"—";
+    $("memVal").textContent=S.memAlloc+" MB · "+tr(S.memCustom?"自定义":"自动");
+    $("resVal").textContent=S.width+"×"+S.height;
+    /* 忙碌 / 导入状态 */
+    $("busyChip").hidden=!S.busy;
+    $("importNote").hidden=!S.importStatus;
+    $("importNote").textContent=S.importStatus||"";
+    document.querySelectorAll("#langSeg button").forEach(function(x){x.classList.toggle("active",x.dataset.lang===LANG);});
+  }
+  window.__zstate=function(s){
+    S=s;
+    if(s.lang&&s.lang!==LANG){
+      LANG=s.lang;
+      applyI18n();
+    }
+    render();
+  };
+  var toastTimer=null;
+  window.__ztoast=function(msg){
+    var t=$("toast");
+    t.textContent=msg;
+    t.hidden=false;
+    clearTimeout(toastTimer);
+    toastTimer=setTimeout(function(){t.hidden=true;},4200);
+  };
+
+  applyI18n();
+  send("ready");
+})();
+</script>
+</body>
+</html>

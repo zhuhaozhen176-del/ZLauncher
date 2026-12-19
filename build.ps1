@@ -1,0 +1,12 @@
+$ErrorActionPreference='Stop'
+$compiler='C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+$src=Get-ChildItem -File -Filter '*.cs' | Where-Object {$_.Name -notmatch 'Tests|Installer\.cs$|IconGenerator' -or $_.Name -eq 'GamePackageInstaller.cs'} | Select-Object -ExpandProperty Name
+$refs=@('/r:System.Drawing.dll','/r:System.Windows.Forms.dll','/r:System.Web.Extensions.dll','/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll','/r:Microsoft.VisualBasic.dll')
+New-Item -ItemType Directory -Force payload | Out-Null
+$refs += @('/r:Microsoft.Web.WebView2.Core.dll','/r:Microsoft.Web.WebView2.WinForms.dll')
+& $compiler /platform:x64 /nologo /nowarn:0649,1998 /target:winexe /win32icon:ZLauncher.ico '/out:payload\Z启动器-离线版.exe' $refs $src
+if($LASTEXITCODE){throw 'compile failed'}
+Copy-Item -Path $src -Destination payload -Force
+Copy-Item -Path launcher.py,lan.py,install_*.py,instance_maintenance.py,java_runtime.py,mod_manager.py,reliable_download.py,README-先读我.md,ui.html,Microsoft.Web.WebView2.Core.dll,Microsoft.Web.WebView2.WinForms.dll,WebView2Loader.dll,ZLauncher.ico,ZLauncher.png,Start-Launcher.bat -Destination payload -Force
+
+
