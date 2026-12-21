@@ -1,5 +1,7 @@
 # ZLauncher 1.6.5
 
+**[AI data use policy](AI-POLICY.md)** · We object to automated collection, indexing, or model training by Anthropic. Developers remain free to choose their tools, including Claude.
+
 ## Download 1.6.5
 
 [Windows x64 (.exe)](https://github.com/zhuhaozhen176-del/ZLauncher/releases/download/v1.6.5/ZLauncher-1.6.5-Windows-Setup.exe) · [macOS Apple Silicon (.dmg)](https://github.com/zhuhaozhen176-del/ZLauncher/releases/download/v1.6.5/ZLauncher-1.6.5-macOS-AppleSilicon.dmg)

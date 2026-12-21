@@ -1,5 +1,7 @@
 # Z 启动器 · ZLauncher 1.6.5
 
+**[AI 数据使用声明](AI-POLICY.zh-CN.md)** · 我们反对 Anthropic 自动采集、索引源码或将其用于模型训练。开发者仍可自行选择工具，包括 Claude。
+
 ## 下载 1.6.5
 
 [Windows x64 (.exe)](https://github.com/zhuhaozhen176-del/ZLauncher/releases/download/v1.6.5/ZLauncher-1.6.5-Windows-Setup.exe) · [macOS Apple Silicon (.dmg)](https://github.com/zhuhaozhen176-del/ZLauncher/releases/download/v1.6.5/ZLauncher-1.6.5-macOS-AppleSilicon.dmg)
