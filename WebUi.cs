@@ -152,6 +152,10 @@ namespace QidongqiPortable
                         PushState(true);
                         if(!checkedAccount) { checkedAccount=true; await AccountAction("restore"); }
                         break;
+                    case "agreement":
+                        await Task.Yield();
+                        if(!IsDisposed && Enabled) FirstRun.ShowAgreement(home,this);
+                        break;
                     case "account":
                         await Task.Yield();
                         if(!IsDisposed && Enabled) await AccountAction(account.game==null ? "login" : "logout");

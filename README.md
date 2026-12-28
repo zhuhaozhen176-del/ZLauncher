@@ -1,22 +1,26 @@
-# Z 启动器 · ZLauncher 1.7.0 测试版
+# Z 启动器 · ZLauncher
 
-## 1.7.0 正版登录测试版 · 用户告知
+## 1.7.1 正版登录测试版 · 用户告知
 
 > [!IMPORTANT]
 > **当前无法通过测试版启动游戏。** Windows 实测中，微软网页登录已返回 Z 启动器，随后 Minecraft 游戏服务返回 HTTP 403，未能验证 Java 版游戏权益。单人和局域网游戏均需通过验证。Mac 登录尚未实机验证。
 >
 > 403 只说明此次请求被拒绝，无法据此判断应用审核结果或玩家的游戏所有权。请保留现有安装，等待项目更新。反馈时请勿附上密码、验证码、完整登录回调地址或令牌。
 
-[查看 1.7.0 测试版源码](https://github.com/zhuhaozhen176-del/ZLauncher/tree/preview/1.7.0) · [登录与数据处理代码](https://github.com/zhuhaozhen176-del/ZLauncher/blob/preview/1.7.0/ms_account.py) · [English](README.en.md)
+[下载 1.7.1 Windows x64 预发行版](https://github.com/zhuhaozhen176-del/ZLauncher/releases/download/v1.7.1/ZLauncher-1.7.1-Windows-Microsoft-Preview.exe) · [更新说明](https://github.com/zhuhaozhen176-del/ZLauncher/releases/tag/v1.7.1) · [用户协议与隐私说明](https://github.com/zhuhaozhen176-del/ZLauncher/blob/preview/1.7.1/Agreement.zh-CN.txt)
+
+首次启动分别展示测试公告和用户协议 v1.0。可随时在**设置 → 查看协议**中重新阅读。Bug、改进意见、侵权告知及隐私反馈请发至 [1360292774@qq.com](mailto:1360292774@qq.com)，发送前请先移除敏感信息。
+
+[查看 1.7.1 测试版源码](https://github.com/zhuhaozhen176-del/ZLauncher/tree/preview/1.7.1) · [登录与数据处理代码](https://github.com/zhuhaozhen176-del/ZLauncher/blob/preview/1.7.1/ms_account.py) · [English](README.en.md)
 
 - 登录时只在系统浏览器中的微软页面输入密码。启动器向微软、Xbox 和 Minecraft 服务请求授权，验证游戏权益并获取玩家档案。验证失败时不会切换到离线身份。
 - 登录成功后可选择记住账号。选择记住时，Windows 使用当前用户的 DPAPI 加密保存刷新令牌，macOS 使用钥匙串。共享电脑请选择不记住。退出启动器账号不会注销浏览器或正在运行的游戏。
 - 仅运行可信的 Java、游戏实例和模组。分享诊断日志或联机包前请检查个人信息。测试版还增加了存档备份、恢复及后台下载。
-- 下方安装包是 **1.6.5 历史版本**，使用离线昵称，不含本次微软登录功能。
+- 历史下载区的 **1.6.5**，使用离线昵称，不含本次微软登录功能。
 
 **[AI 数据使用声明](AI-POLICY.zh-CN.md)** · 我们反对 Anthropic 自动采集、索引源码或将其用于模型训练。开发者仍可自行选择工具，包括 Claude。
 
-## 下载 1.6.5
+## 历史下载 · 1.6.5
 
 [Windows x64 (.exe)](https://github.com/zhuhaozhen176-del/ZLauncher/releases/download/v1.6.5/ZLauncher-1.6.5-Windows-Setup.exe) · [macOS Apple Silicon (.dmg)](https://github.com/zhuhaozhen176-del/ZLauncher/releases/download/v1.6.5/ZLauncher-1.6.5-macOS-AppleSilicon.dmg)
 

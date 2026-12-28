@@ -241,7 +241,7 @@ def launch(root: Path, version: str, username: str, memory_mb: int,
         "executablePath": str(java),
         "jvmArguments": ["-Xms512M", f"-Xmx{memory_mb}M"],
         "launcherName": "ZLauncher",
-        "launcherVersion": "1.7.0",
+        "launcherVersion": "1.7.1",
         "gameDirectory": str(game_dir),
         "nativesDirectory": str(natives_dir),
     }

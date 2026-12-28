@@ -1,0 +1,60 @@
+ZLauncher User Agreement and Privacy Notice
+
+Agreement version 1.0 · Effective on the release of ZLauncher 1.7.1
+Project maintainer · zhuhaozhen176-del on GitHub
+
+1. Before you start
+
+ZLauncher is an independent third-party tool for managing and launching Minecraft Java Edition. It is not affiliated with or endorsed by Mojang or Microsoft. The launcher does not grant a Minecraft license.
+
+Please read this agreement and privacy notice. Choose “Agree and continue” to use this build. Declining or closing the prompt exits the launcher. The prompt will appear again on the next start. You can review the agreement in Settings. If you need a guardian’s consent under applicable law, review it together and obtain their consent.
+
+2. Game access and account security
+
+Use a Microsoft account you are authorized to use. Follow the Minecraft EULA (https://www.minecraft.net/en-us/eula), Microsoft Services Agreement (https://www.microsoft.com/servicesagreement) and applicable server rules. This preview requires sign-in and verification of Java Edition entitlement before single-player or LAN play. Downloading files or creating an instance does not confer a game license.
+
+Enter your password only on Microsoft’s official site in your browser. Never share passwords, verification codes, full sign-in callback URLs or tokens. On shared devices decline to remember your account. Close the game, sign out of ZLauncher and separately sign out of Microsoft in your browser before leaving.
+
+3. Local files, backups and deletion
+
+Your actions may cause ZLauncher to read or write game folders, libraries, Java runtimes, configuration, logs, mods and worlds. Downloads and background tasks use bandwidth and storage.
+
+Removing an instance from the list and deleting its local files have different effects. File deletion may remove worlds, mods and settings. Restoring a backup may replace the current world. Check the path, close the game and keep a separate copy of important worlds. Automatic backup is optional. Older snapshots may be removed under the retention policy. Local backups cannot protect against device or disk failure.
+
+4. Mods, modpacks and LAN play
+
+Mods, loaders, Java runtimes and modpacks may execute third-party code with access to local files or game sessions. Use trusted sources only. Respect content licenses when downloading, importing, exporting or sharing. Do not distribute game files or others’ work without permission.
+
+When you publish a LAN room, devices on the same subnet with access to the sharing service may download its pack. It may include game files, mods, resources and settings. Check sharing rights and private data first. Share only on trusted networks. Stopping file sharing does not close the LAN world. Leave the world to end play. Verify the room code with the host before joining. A matching code cannot establish that mods are safe.
+
+5. Privacy and data handling
+
+ZLauncher stores preferences, acceptance records, instance paths, download caches, world backups and logs locally. Check custom folders and back up important data before removing the application.
+
+Sign-in uses the system browser. ZLauncher does not ask for your Microsoft password in its interface. It exchanges authorization data with Microsoft, Xbox and Minecraft services and processes tokens, player names and identifiers to authenticate, check ownership and start the game. If access is denied, for example with HTTP 403, the operation stops without falling back to an offline identity.
+
+Remembering an account is a separate choice. If enabled, a refresh token is stored using Windows DPAPI for the current user or macOS Keychain. Otherwise credentials are used for this session only and the next start requires sign-in. Signing out attempts to remove saved credentials. Follow any error notice if removal fails. Signing out does not end running game or browser sessions.
+
+Downloads and update checks may disclose your IP address and requested game or mod versions to the relevant services. LAN discovery and sharing may reveal the player name, network address, port and version to nearby devices on the subnet. Third-party services apply their own terms and privacy policies.
+
+Diagnostic logs may contain player names, file paths, server addresses and mod output. Automated filtering may miss sensitive information. Review exports before sharing. Do not post credentials or unchecked logs in public issues.
+
+6. Open-source and third-party rights
+
+Code covered by Mozilla Public License 2.0 (MPL-2.0, https://www.mozilla.org/MPL/2.0/) may be used, modified and distributed under that license. This agreement does not restrict rights granted by MPL-2.0. The license prevails in case of a conflict concerning covered code. Declining the startup prompt does not affect those rights.
+
+Minecraft, third-party components, mods, resource packs and trademarks belong to their respective rights holders and are subject to their own terms.
+
+7. Preview risks, updates and liability
+
+Sign-in, downloads or cross-platform LAN play may fail and mods may be incompatible. Test in a separate directory. The maintainer cannot guarantee uninterrupted third-party service or compatibility with every instance. This agreement does not exclude or limit liability that cannot legally be excluded or limited, or affect statutory user rights.
+
+Material changes to these terms or data handling will be explained in the updated build. You will be asked to confirm again where required.
+
+8. Contact and feedback
+
+Email 1360292774@qq.com for bug reports, suggestions, infringement notices, privacy or security concerns. Include reproduction steps, launcher version and only necessary, redacted information. For infringement reports, identify the material and include relevant evidence of rights. Avoid unnecessary identity documents.
+
+Your email address, message and attachments will be used to check, handle and reply to feedback. Never send passwords, verification codes, tokens, full sign-in callback URLs or unchecked logs by email or in public issues. To request correction or deletion of personal information you submitted, contact the maintainer at the same address.
+
+Project homepage https://github.com/zhuhaozhen176-del/ZLauncher

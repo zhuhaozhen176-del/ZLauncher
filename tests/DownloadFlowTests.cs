@@ -11,17 +11,18 @@ internal sealed partial class MainForm {
  foreach(var agree in new[]{false,true}){
    using(var timer=new Timer{Interval=60}){
      timer.Tick+=delegate{
-       foreach(Form dialog in Application.OpenForms)if(dialog.Text=="ZLauncher 1.7.0 · 测试版使用告知"){
+       foreach(Form dialog in Application.OpenForms)if(dialog.Text=="ZLauncher · 用户协议"){
          timer.Stop();
          if(!Array.Exists(dialog.Controls.Find("notice",true), c=>c.Text.Contains("403"))) throw new Exception("Missing login notice");
-         foreach(Control control in dialog.Controls)if(control.Text==(agree?"同意":"拒绝")){
+         if(!Array.Exists(dialog.Controls.Find("agreement",true), c=>c.Text.Contains("MPL-2.0") && c.Text.Contains("隐私")))throw new Exception("Missing agreement");
+         foreach(Control control in dialog.Controls)if(control.Text==(agree?"同意并继续":"拒绝并退出")){
            ((Button)control).PerformClick();return;
          }
        }
      };
      timer.Start();
      if(FirstRun.Accept(Environment.CurrentDirectory)!=agree)throw new Exception("Consent state");
-     if(File.Exists("agreement-preview-v2.accepted")!=agree)throw new Exception("Consent persistence");
+     if(File.Exists("agreement-v1.0.accepted")!=agree)throw new Exception("Consent persistence");
    }
  }
  if(!FirstRun.Accept(Environment.CurrentDirectory))throw new Exception("Consent missing");

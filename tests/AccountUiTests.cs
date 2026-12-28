@@ -22,6 +22,30 @@ internal sealed partial class MainForm {
     for(int i=0;i<100&&(!webReady||!checkedAccount||signingIn);i++)await Task.Delay(100);
     if(!webReady||!checkedAccount||signingIn||Player!="")throw new Exception("WebView or restore failure "+webReady+" "+checkedAccount+" "+signingIn+" "+ (webReady?await web.ExecuteScriptAsync("document.getElementById('accountBtn').innerText"):""));
     Console.WriteLine("PASS startup restore");
+    foreach(bool en in new[]{false,true}){
+        Localization.SetEnglish(en);
+        PushState(true);
+        await Task.Delay(180);
+        bool seen=false;
+        using(var timer=new Timer{Interval=70}){
+            timer.Tick+=delegate{
+                foreach(Form dialog in Application.OpenForms){
+                    var controls=dialog.Controls.Find("agreement",true);
+                    if(controls.Length==0)continue;
+                    seen=controls[0].Text.Contains(en?"Contact and feedback":"联系与反馈")
+                      && controls[0].Text.Contains("1360292774@qq.com")
+                      && dialog.CancelButton!=null && dialog.Controls.Count==4;
+                    dialog.Close();
+                    return;
+                }
+            };
+            timer.Start();
+            await web.ExecuteScriptAsync("document.getElementById('agreementBtn').click()");
+            for(int i=0;i<30&&!seen;i++)await Task.Delay(60);
+            if(!seen || File.Exists("agreement-v1.0.accepted"))throw new Exception("Settings agreement failed "+en);
+        }
+    }
+    Console.WriteLine("PASS read-only agreement in Chinese and English");
     var fixture=new MicrosoftSession {refresh="TEST_SECRET",game=new GameIdentity {name="Fake_User",token="TEST_SECRET"}};
     if (!Exchange("remember",fixture).saved) throw new Exception("Secure store failure");
     account=fixture;

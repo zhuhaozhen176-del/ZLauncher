@@ -11,8 +11,8 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("1.7.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.7.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.7.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.7.1.0")]
 namespace ZLauncherSetup
 {
     internal static class SetupLanguage
@@ -33,7 +33,7 @@ namespace ZLauncherSetup
         internal const string StandardExe = "Z启动器.exe";
         private static readonly HashSet<string> ProgramFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            StandardExe, "MPL-2.0.txt", "WebView2-LICENSE.txt", "WebView2-NOTICE.txt", "ZLauncher-NOTICES.txt", "Start-Launcher.bat", "README-先读我.md", "ZLauncher.ico", "ZLauncher.png",
+            StandardExe, "Agreement.zh-CN.txt", "Agreement.en.txt", "MPL-2.0.txt", "WebView2-LICENSE.txt", "WebView2-NOTICE.txt", "ZLauncher-NOTICES.txt", "Start-Launcher.bat", "README-先读我.md", "ZLauncher.ico", "ZLauncher.png",
             "Accounts.cs", "ms_account.py", "ZAccountBootstrap.java", "ZAccountBootstrap.jar", "PlayerTools.cs", "world_saves.py", "Lan.cs", "lan.py", "Qidongqi.cs", "Localization.cs", "GamePackageInstaller.cs", "CrashAnalyzer.cs", "LaunchMonitor.cs",
             "MemoryPlanner.cs", "InstanceLaunchSettings.cs", "InstanceMaintenanceUi.cs",
             "ModManagerUi.cs", "OperationProgressForm.cs", "launcher.py", "install_loader.py",
@@ -233,7 +233,7 @@ namespace ZLauncherSetup
 
         public InstallerForm()
         {
-            Text = SetupLanguage.Text("Z启动器 1.7.0 安装与更新", "ZLauncher 1.7.0 Setup");
+            Text = SetupLanguage.Text("Z启动器 1.7.1 安装与更新", "ZLauncher 1.7.1 Setup");
             Font = new Font(SetupLanguage.Text("Microsoft YaHei UI", "Segoe UI"), 9F);
             BackColor = Color.White;
             AutoScaleDimensions = new SizeF(96F, 96F);
@@ -242,7 +242,7 @@ namespace ZLauncherSetup
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
-            Controls.Add(new Label { Text = SetupLanguage.Text("Z启动器 1.7.0", "ZLauncher 1.7.0"), Font = new Font(Font.FontFamily, 17F, FontStyle.Bold), ForeColor = Color.FromArgb(19, 105, 199), Location = new Point(24, 18), Size = new Size(520, 42) });
+            Controls.Add(new Label { Text = SetupLanguage.Text("Z启动器 1.7.1", "ZLauncher 1.7.1"), Font = new Font(Font.FontFamily, 17F, FontStyle.Bold), ForeColor = Color.FromArgb(19, 105, 199), Location = new Point(24, 18), Size = new Size(520, 42) });
             Controls.Add(new Label { Text = SetupLanguage.Text("选择安装方式。更新会保留原有游戏实例、存档、资源和设置。", "Updates keep your game instances, saves, resources and settings."), Location = new Point(25, 65), Size = new Size(530, 30) });
             fresh.Text = SetupLanguage.Text("全新安装（在选择的位置创建“Z启动器”文件夹）", "New installation (create a ZLauncher folder in the selected location)");
             fresh.Location = new Point(28, 104);
@@ -326,7 +326,7 @@ namespace ZLauncherSetup
                 launch.Visible = true;
                 run.Text = SetupLanguage.Text("完成", "Finish");
                 run.Enabled = true;
-                MessageBox.Show(this, SetupLanguage.Text("安装完成。\n位置：", "Setup complete.\nLocation: ") + root + SetupLanguage.Text("\n原有数据已保留。", "\nYour existing data has been preserved."), SetupLanguage.Text("Z启动器 1.7.0", "ZLauncher 1.7.0"));
+                MessageBox.Show(this, SetupLanguage.Text("安装完成。\n位置：", "Setup complete.\nLocation: ") + root + SetupLanguage.Text("\n原有数据已保留。", "\nYour existing data has been preserved."), SetupLanguage.Text("Z启动器 1.7.1", "ZLauncher 1.7.1"));
             }
             catch (Exception error)
             {

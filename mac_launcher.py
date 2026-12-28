@@ -51,6 +51,64 @@ def page():
             .replace("Windows x64", "macOS " + platform.machine() + " · Preview"))
 
 
+AGREEMENT_VERSION = "1.0"
+
+
+def agreement_text(en):
+    path = UI.with_name("Agreement.en.txt" if en else "Agreement.zh-CN.txt")
+    text = path.read_text(encoding="utf-8-sig")
+    if not text.strip():
+        raise ValueError("Empty user agreement")
+    return text
+
+
+def show_agreement(en, initial):
+    from AppKit import NSAlert, NSScrollView, NSTextView, NSFont, NSViewWidthSizable
+    alert = NSAlert.alloc().init()
+    title = "User agreement and privacy notice" if en else "用户协议与隐私说明"
+    alert.setMessageText_(title + " · v" + AGREEMENT_VERSION)
+    alert.setInformativeText_(
+        "Preview status · Windows testing reached Minecraft but received HTTP 403. Mac sign-in is unverified. Without ownership verification, single-player and LAN play are unavailable. Keep your current installation."
+        if en else "测试公告 · Windows 实测已从微软登录页返回，Minecraft 接口返回 HTTP 403。Mac 登录尚未实机验证。无法确认游戏权益时，单人和局域网游戏均无法启动。请保留原安装。")
+    try:
+        body = agreement_text(en)
+    except (OSError, ValueError):
+        alert.setInformativeText_("Cannot read the agreement. Reinstall ZLauncher." if en else "无法读取用户协议，请重新安装启动器。")
+        alert.runModal()
+        return False
+    scroll = NSScrollView.alloc().initWithFrame_(((0,0),(490,290)))
+    scroll.setHasVerticalScroller_(True)
+    view = NSTextView.alloc().initWithFrame_(((0,0),scroll.contentSize()))
+    view.setEditable_(False)
+    view.setSelectable_(True)
+    view.setFont_(NSFont.systemFontOfSize_(14))
+    view.setHorizontallyResizable_(False)
+    view.setVerticallyResizable_(True)
+    view.setAutoresizingMask_(NSViewWidthSizable)
+    view.textContainer().setWidthTracksTextView_(True)
+    view.setString_(body)
+    scroll.setDocumentView_(view)
+    alert.setAccessoryView_(scroll)
+    if initial:
+        alert.addButtonWithTitle_("Decline and exit" if en else "拒绝并退出")
+        alert.addButtonWithTitle_("Agree and continue" if en else "同意并继续")
+    else:
+        alert.addButtonWithTitle_("Close" if en else "关闭")
+    return alert.runModal() == 1001
+
+
+def accept_agreement(home, en):
+    marker = home / ("agreement-v" + AGREEMENT_VERSION + ".accepted")
+    if marker.is_file() and marker.read_bytes() == AGREEMENT_VERSION.encode():
+        return True
+    from AppKit import NSApplication
+    NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
+    if not show_agreement(en, True):
+        return False
+    marker.write_text(AGREEMENT_VERSION, encoding="utf8")
+    return True
+
+
 class Session(Rooms):
     def __init__(self, home):
         self.home = home
@@ -319,6 +377,10 @@ class Session(Rooms):
         cmd = m["cmd"]
         c = self.cfg
         with self.lock:
+            if cmd == "agreement":
+                from PyObjCTools.AppHelper import callAfter
+                callAfter(show_agreement, c["lang"]=="en", False)
+                return
             if cmd=="account" or (cmd=="ready" and not self.checked_account):
                 if self.signing_in or self.busy:
                     self.notify("请等待当前操作结束 / Wait for the current operation to finish")
@@ -520,6 +582,8 @@ if __name__ == "__main__":
     import webview
     if "--smoke" in sys.argv:
         from minecraft_launcher_lib._helper import get_user_agent
+        from PyObjCTools.AppHelper import callAfter
+        assert all("MPL-2.0" in agreement_text(en) for en in [True,False])
         assert get_user_agent() and webview.FileDialog.FOLDER
         with tempfile.TemporaryDirectory() as d:
             session = Session(Path(d))
@@ -527,23 +591,8 @@ if __name__ == "__main__":
             assert mc.runtime.get_executable_path("java-runtime-gamma", d) is None
         sys.exit(0)
     session = Session(HOME)
-    marker=HOME/"agreement-preview-v2.accepted"
-    if not marker.is_file() or marker.read_text(encoding="utf8")!="preview-v2":
-        from AppKit import NSApplication, NSAlert
-        application=NSApplication.sharedApplication()
-        application.activateIgnoringOtherApps_(True)
-        alert=NSAlert.alloc().init()
-        en=session.cfg["lang"]=="en"
-        alert.setMessageText_("ZLauncher 1.7.0 · Preview notice" if en else "ZLauncher 1.7.0 · 测试版使用告知")
-        alert.setInformativeText_(
-            "Windows testing reached Minecraft but received HTTP 403. Mac sign-in is unverified. Without ownership verification, single-player and LAN play are unavailable. Keep your current installation.\n\nEnter passwords only on Microsoft’s site. Remember stores a refresh token in Keychain. Sign out to remove it. Browser sessions remain active.\n\nUse trusted mods and review logs and LAN packs before sharing. Decline exits and asks again next time."
-            if en else
-            "Windows 实测已从微软登录页返回，Minecraft 接口返回 HTTP 403。Mac 登录尚未实机验证。无法确认游戏权益时，单人和局域网游戏均无法启动。请保留现有版本。\n\n只在微软官网输入密码。选择记住后，刷新令牌会存入钥匙串。退出登录可移除凭据，浏览器仍可能保持登录。\n\n仅使用可信模组，分享日志和联机包前请检查隐私信息。拒绝将退出，下次启动时会再次询问。")
-        alert.addButtonWithTitle_("Decline" if en else "拒绝")
-        alert.addButtonWithTitle_("Agree" if en else "同意")
-        if alert.runModal()!=1001:
-            sys.exit(0)
-        marker.write_text("preview-v2",encoding="utf8")
+    if not accept_agreement(HOME, session.cfg["lang"]=="en"):
+        sys.exit(0)
     log = (HOME / "launcher.log").open("w", encoding="utf-8", buffering=1)
     sys.stdout = sys.stderr = log
     session.window = webview.create_window("ZLauncher · macOS Preview", html=page(),

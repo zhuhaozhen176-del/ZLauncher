@@ -79,7 +79,7 @@ def request(stage, url, bearer=None, **kwargs):
     # No redirects, .netrc credentials, proxy overrides or response bodies in errors.
     with requests.Session() as session:
         session.trust_env = False
-        headers = {"Accept": "application/json", "User-Agent": "ZLauncher/1.7.0"}
+        headers = {"Accept": "application/json", "User-Agent": "ZLauncher/1.7.1"}
         if bearer:
             headers["Authorization"] = "Bearer " + bearer
         try:

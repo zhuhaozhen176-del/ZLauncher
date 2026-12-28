@@ -11,29 +11,54 @@ using System.Windows.Forms;
 
 namespace QidongqiPortable {
 internal static class FirstRun {
+    internal const string Revision = "1.0";
     internal static bool Accept(string home) {
-        string path=Path.Combine(home,"agreement-preview-v2.accepted");
+        string path = Path.Combine(home, "agreement-v" + Revision + ".accepted");
         try {
-            if(File.Exists(path) && File.ReadAllText(path)=="preview-v2") return true;
-            bool en=Localization.IsEnglish;
-            using(var form=new Form {Text=en?"ZLauncher 1.7.0 · Preview notice":"ZLauncher 1.7.0 · 测试版使用告知",ClientSize=new Size(500,320),
-                BackColor=Color.White,StartPosition=FormStartPosition.CenterScreen,Font=SystemFonts.MessageBoxFont,
-                FormBorderStyle=FormBorderStyle.FixedDialog,MinimizeBox=false,MaximizeBox=false}) {
-                var yes=new Button {Text=en?"Agree":"同意",DialogResult=DialogResult.OK,Bounds=new Rectangle(346,261,130,36),
-                    BackColor=Color.FromArgb(19,105,199),ForeColor=Color.White,FlatStyle=FlatStyle.Flat};
-                var no=new Button {Text=en?"Decline":"拒绝",DialogResult=DialogResult.Cancel,Bounds=new Rectangle(206,261,130,36)};
-                form.Controls.Add(new Label {Text=form.Text,Font=new Font(form.Font.FontFamily,15,FontStyle.Bold),Bounds=new Rectangle(22,18,450,34)});
-                var notice=en
-                    ? "Microsoft sign-in returned to ZLauncher, but Minecraft denied access (HTTP 403). Until access works, this preview cannot verify ownership or start single-player or LAN games. Keep your current installation.\r\n\r\nSign in only on Microsoft’s site in your browser. If you choose Remember, Windows encrypts a refresh token for your Windows account. Sign out to clear it. Browser sessions remain active.\r\n\r\nUse trusted mods only. Check logs and LAN packs for private data before sharing. Decline exits and asks again next time."
-                    : "本次实测中，微软登录已返回启动器，但 Minecraft 拒绝了访问（HTTP 403）。验证恢复前，本测试版无法确认游戏权益，也无法启动单人或局域网游戏。请保留现有版本。\r\n\r\n只在浏览器的微软官网输入密码。选择记住后，Windows 会为当前用户加密保存刷新令牌。退出登录可清除本机凭据，浏览器仍可能保持登录。\r\n\r\n请仅使用可信模组。分享日志或联机包前请检查隐私信息。拒绝将退出，下次启动时会再次询问。";
-                form.Controls.Add(new TextBox {Name="notice",Text=notice,ReadOnly=true,Multiline=true,WordWrap=true,
-                    ScrollBars=ScrollBars.Vertical,BackColor=Color.White,Bounds=new Rectangle(24,62,452,178)});
-                form.Controls.Add(no);form.Controls.Add(yes);form.CancelButton=no;
-                if(form.ShowDialog()!=DialogResult.OK) return false;
-                File.WriteAllText(path,"preview-v2");
-                return true;
-            }
+            if (File.Exists(path) && File.ReadAllText(path) == Revision) return true;
+            if (!ShowAgreement(home, null)) return false;
+            File.WriteAllText(path, Revision);
+            return true;
         } catch(Exception ex) { MessageBox.Show(ex.Message,"ZLauncher"); return false; }
+    }
+
+    internal static bool ShowAgreement(string home, Form owner) {
+        bool en = Localization.IsEnglish, initial = owner == null;
+        string filename = en ? "Agreement.en.txt" : "Agreement.zh-CN.txt";
+        string body;
+        try {
+            body = File.ReadAllText(Path.Combine(home, filename), Encoding.UTF8);
+            if (String.IsNullOrWhiteSpace(body)) throw new InvalidDataException(filename);
+        } catch (Exception) {
+            MessageBox.Show(en ? "Cannot load the user agreement. Reinstall ZLauncher." : "无法读取用户协议，请重新安装启动器。", "ZLauncher");
+            return false;
+        }
+        using(var form = new Form {Text=en?"ZLauncher · User agreement":"ZLauncher · 用户协议",
+                ClientSize=new Size(680,520),MinimumSize=new Size(510,400),BackColor=Color.White,
+                StartPosition=initial?FormStartPosition.CenterScreen:FormStartPosition.CenterParent,
+                Font=SystemFonts.MessageBoxFont,MinimizeBox=false,MaximizeBox=false}) {
+            var stretch = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top;
+            var bottom = AnchorStyles.Right | AnchorStyles.Bottom;
+            form.Controls.Add(new Label {Text=(en?"User agreement and privacy notice":"用户协议与隐私说明")+"  ·  v"+Revision,
+                Font=new Font(form.Font.FontFamily,14,FontStyle.Bold),Bounds=new Rectangle(22,18,635,34),Anchor=stretch});
+            form.Controls.Add(new Label {Name="notice",BackColor=Color.FromArgb(240,246,255),
+                ForeColor=Color.FromArgb(22,75,133),Padding=new Padding(9,5,9,4),Bounds=new Rectangle(24,58,632,78),Anchor=stretch,
+                Text=en?"Preview status · Windows sign-in returned HTTP 403 from Minecraft. Until ownership can be verified, single-player and LAN play are unavailable. Mac sign-in is unverified. Keep your existing installation."
+                       :"测试公告  ·  Windows 实测中，微软登录已返回，Minecraft 接口返回 HTTP 403。无法确认游戏权益时，单人和局域网游戏均无法启动。Mac 登录尚未实机验证，请保留原安装。"});
+            form.Controls.Add(new TextBox {Name="agreement",Text=body.Replace("\r\n","\n").Replace("\n","\r\n"),
+                Multiline=true,ReadOnly=true,WordWrap=true,ScrollBars=ScrollBars.Vertical,
+                BackColor=Color.White,ForeColor=Color.FromArgb(27,41,60),Font=new Font("Microsoft YaHei UI",10),
+                Bounds=new Rectangle(24,150,632,300),Anchor=stretch|AnchorStyles.Bottom,TabStop=true});
+            var close=new Button {Text=initial?(en?"Decline and exit":"拒绝并退出"):(en?"Close":"关闭"),
+                DialogResult=DialogResult.Cancel,Bounds=new Rectangle(initial?330:498,466,158,36),Anchor=bottom};
+            form.Controls.Add(close);
+            form.CancelButton=close;
+            form.ActiveControl=close;
+            if(initial) form.Controls.Add(new Button {Text=en?"Agree and continue":"同意并继续",
+                DialogResult=DialogResult.OK,Bounds=new Rectangle(498,466,158,36),Anchor=bottom,
+                BackColor=Color.FromArgb(19,105,199),ForeColor=Color.White,FlatStyle=FlatStyle.Flat});
+            return (initial ? form.ShowDialog() : form.ShowDialog(owner))==DialogResult.OK;
+        }
     }
 }
 
