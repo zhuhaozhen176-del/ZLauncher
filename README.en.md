@@ -7,7 +7,9 @@
 >
 > This response alone tells us neither the status of the application review nor whether the player owns the game. Keep your existing installation and wait for an update. Never share passwords, verification codes, full callback URLs or tokens in issue reports.
 
-[Download 1.7.1 for Windows x64](https://github.com/zhuhaozhen176-del/ZLauncher/releases/download/v1.7.1/ZLauncher-1.7.1-Windows-Microsoft-Preview.exe) · [Release notes](https://github.com/zhuhaozhen176-del/ZLauncher/releases/tag/v1.7.1) · [User agreement and privacy notice](https://github.com/zhuhaozhen176-del/ZLauncher/blob/preview/1.7.1/Agreement.en.txt)
+**1.7.1 CF.1 · CurseForge import fix** — When fetching missing pack files, ZLauncher sends the developer key only to the official API. Downloads stop if third-party distribution permission cannot be confirmed. Older builds could send keys to the CDN. Do not configure a key on older builds. Rotate any key used to fetch missing files with them. Tests used simulated responses. Live API verification is pending.
+
+[Download 1.7.1 for Windows x64](https://github.com/zhuhaozhen176-del/ZLauncher/releases/download/v1.7.1-cf.1/ZLauncher-1.7.1-CurseForge-Fix-Windows.exe) · [Release notes](https://github.com/zhuhaozhen176-del/ZLauncher/releases/tag/v1.7.1-cf.1) · [User agreement and privacy notice](https://github.com/zhuhaozhen176-del/ZLauncher/blob/preview/1.7.1/Agreement.en.txt)
 
 The preview notice and agreement v1.0 appear separately at startup. Review the agreement again under **Settings → Read agreement**. Email [1360292774@qq.com](mailto:1360292774@qq.com) for bug reports, suggestions, infringement notices or privacy concerns. Remove sensitive data before sending files.
 

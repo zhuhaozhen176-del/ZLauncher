@@ -259,8 +259,9 @@ def launch(root: Path, version: str, username: str, memory_mb: int,
     print(f"正在从本地启动 {version}；Java {major}；游戏目录 {game_dir}", flush=True)
     print("此模式没有微软登录令牌，不能进入要求正版验证的服务器。", flush=True)
     minecraft_launcher_lib.natives.extract_natives(version, root, natives_dir)
+    game_env = {k: v for k, v in os.environ.items() if k.upper() != "ZLAUNCHER_CURSEFORGE_API_KEY"}
     if on_line:
-        with subprocess.Popen(command, cwd=game_dir, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        with subprocess.Popen(command, env=game_env, cwd=game_dir, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               text=True, errors="replace") as proc:
             if on_started:
                 on_started(proc)
@@ -268,7 +269,7 @@ def launch(root: Path, version: str, username: str, memory_mb: int,
                 print(line, end="")
                 on_line(line)
             return proc.wait()
-    with subprocess.Popen(command, cwd=game_dir) as proc:
+    with subprocess.Popen(command, env=game_env, cwd=game_dir) as proc:
         print("ZGAME_PID " + str(proc.pid), flush=True)
         return proc.wait()
 
