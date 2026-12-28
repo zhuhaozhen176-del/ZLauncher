@@ -1,22 +1,26 @@
-# ZLauncher 1.6.5
+# ZLauncher
 
-## 1.7.0 Microsoft sign-in preview · User notice
+## 1.7.1 Microsoft sign-in preview · User notice
 
 > [!IMPORTANT]
 > **Game launch is currently blocked in this preview.** In a Windows test, the browser returned to ZLauncher after Microsoft sign-in. Minecraft services then returned HTTP 403 before Java Edition ownership could be verified. Both single-player and LAN play require verification. Sign-in on macOS has not been tested on hardware.
 >
 > This response alone tells us neither the status of the application review nor whether the player owns the game. Keep your existing installation and wait for an update. Never share passwords, verification codes, full callback URLs or tokens in issue reports.
 
-[1.7.0 preview source](https://github.com/zhuhaozhen176-del/ZLauncher/tree/preview/1.7.0) · [Authentication and data handling](https://github.com/zhuhaozhen176-del/ZLauncher/blob/preview/1.7.0/ms_account.py) · [简体中文](README.md)
+[Download 1.7.1 for Windows x64](https://github.com/zhuhaozhen176-del/ZLauncher/releases/download/v1.7.1/ZLauncher-1.7.1-Windows-Microsoft-Preview.exe) · [Release notes](https://github.com/zhuhaozhen176-del/ZLauncher/releases/tag/v1.7.1) · [User agreement and privacy notice](https://github.com/zhuhaozhen176-del/ZLauncher/blob/preview/1.7.1/Agreement.en.txt)
+
+The preview notice and agreement v1.0 appear separately at startup. Review the agreement again under **Settings → Read agreement**. Email [1360292774@qq.com](mailto:1360292774@qq.com) for bug reports, suggestions, infringement notices or privacy concerns. Remove sensitive data before sending files.
+
+[1.7.1 preview source](https://github.com/zhuhaozhen176-del/ZLauncher/tree/preview/1.7.1) · [Authentication and data handling](https://github.com/zhuhaozhen176-del/ZLauncher/blob/preview/1.7.1/ms_account.py) · [简体中文](README.md)
 
 - Enter your password only on Microsoft's site in your system browser. ZLauncher contacts Microsoft, Xbox and Minecraft services to authenticate, check ownership and retrieve your game profile. Failed verification never falls back to an offline identity.
 - After successful sign-in, choosing Remember stores a refresh token using Windows DPAPI for the current user or macOS Keychain. Decline on shared computers. Signing out of ZLauncher leaves browser and running game sessions active.
 - Use trusted Java runtimes, instances and mods. Check logs and LAN packs for private information before sharing. This preview also adds world backups, restore and background downloads.
-- The **1.6.5 downloads** below use offline nicknames and do not include Microsoft sign-in.
+- The **1.6.5 downloads** in the archive section use offline nicknames and do not include Microsoft sign-in.
 
 **[AI data use policy](AI-POLICY.md)** · We object to automated collection, indexing, or model training by Anthropic. Developers remain free to choose their tools, including Claude.
 
-## Download 1.6.5
+## Previous downloads · 1.6.5
 
 [Windows x64 (.exe)](https://github.com/zhuhaozhen176-del/ZLauncher/releases/download/v1.6.5/ZLauncher-1.6.5-Windows-Setup.exe) · [macOS Apple Silicon (.dmg)](https://github.com/zhuhaozhen176-del/ZLauncher/releases/download/v1.6.5/ZLauncher-1.6.5-macOS-AppleSilicon.dmg)
 
