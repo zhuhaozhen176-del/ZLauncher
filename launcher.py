@@ -226,7 +226,7 @@ def launch(root: Path, version: str, username: str, memory_mb: int,
         "executablePath": str(java),
         "jvmArguments": ["-Xms512M", f"-Xmx{memory_mb}M"],
         "launcherName": "ZLauncherOffline",
-        "launcherVersion": "1.6.5",
+        "launcherVersion": "1.7.0",
         "gameDirectory": str(game_dir),
         "nativesDirectory": str(natives_dir),
     }
@@ -256,6 +256,8 @@ def launch(root: Path, version: str, username: str, memory_mb: int,
         else:
             command.extend(["--server", host, "--port", port])
     verify_local_files(root, version, command)
+    import world_saves
+    world_saves.before_launch(game_dir)
     print(f"正在从本地启动 {version}；Java {major}；游戏目录 {game_dir}", flush=True)
     print("此模式没有微软登录令牌，不能进入要求正版验证的服务器。", flush=True)
     minecraft_launcher_lib.natives.extract_natives(version, root, natives_dir)

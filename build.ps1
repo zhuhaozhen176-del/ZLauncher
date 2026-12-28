@@ -9,6 +9,6 @@ if($LASTEXITCODE){throw 'compile failed'}
 Copy-Item -Path $src -Destination payload -Force
 Copy-Item -LiteralPath LICENSE -Destination payload/MPL-2.0.txt -Force
 Copy-Item -Path WebView2-LICENSE.txt,WebView2-NOTICE.txt,ZLauncher-NOTICES.txt -Destination payload -Force
-Copy-Item -Path launcher.py,lan.py,install_*.py,instance_maintenance.py,java_runtime.py,mod_manager.py,reliable_download.py,README-先读我.md,ui.html,Microsoft.Web.WebView2.Core.dll,Microsoft.Web.WebView2.WinForms.dll,WebView2Loader.dll,ZLauncher.ico,ZLauncher.png,Start-Launcher.bat -Destination payload -Force
+Copy-Item -Path launcher.py,world_saves.py,lan.py,install_*.py,instance_maintenance.py,java_runtime.py,mod_manager.py,reliable_download.py,README-先读我.md,ui.html,Microsoft.Web.WebView2.Core.dll,Microsoft.Web.WebView2.WinForms.dll,WebView2Loader.dll,ZLauncher.ico,ZLauncher.png,Start-Launcher.bat -Destination payload -Force
 
 

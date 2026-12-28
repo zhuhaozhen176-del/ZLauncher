@@ -14,8 +14,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using MessageBox = QidongqiPortable.LocalizedMessageBox;
 
-[assembly: System.Reflection.AssemblyVersion("1.6.5.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.6.5.0")]
+[assembly: System.Reflection.AssemblyVersion("1.7.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.7.0.0")]
 namespace QidongqiPortable
 {
     internal sealed class Settings
@@ -544,7 +544,7 @@ namespace QidongqiPortable
 
         public MainForm()
         {
-            Text = "Z启动器 · 离线版 1.6.5";
+            Text = "Z启动器 · 离线版 1.7.0";
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             ClientSize = new Size(1110, 700);
             FormBorderStyle = FormBorderStyle.FixedSingle;
@@ -689,6 +689,11 @@ namespace QidongqiPortable
                 {
                     e.Cancel = true;
                     MessageBox.Show(this, "安装或导入仍在进行。可以点击顶部“取消安装”，等待清理完成后再关闭。", "操作进行中");
+                    return;
+                }
+                if(worldBusy || bgRunning) {
+                    e.Cancel=true;
+                    Toast("请等待存档操作结束或在下载中心取消下载 / Finish saving or cancel the background download first");
                     return;
                 }
                 if (activeLaunches.Count > 0 && MessageBox.Show(this,
@@ -1269,7 +1274,7 @@ namespace QidongqiPortable
             heading.Size = new Size(790, 36);
             tab.Controls.Add(heading);
             tab.Controls.Add(Label("版本信息", 36, 92, 780));
-            var version = Label("Z启动器 · 离线版 1.6.5", 36, 126, 790);
+            var version = Label("Z启动器 · 离线版 1.7.0", 36, 126, 790);
             version.Font = new Font("Microsoft YaHei UI", 11F, FontStyle.Bold);
             version.ForeColor = Ink;
             version.Size = new Size(790, 32);
@@ -2656,6 +2661,9 @@ namespace QidongqiPortable
         }
 
         private string RunOfficialHelper(Action<string> progress, params string[] arguments)
+        { return RunOfficialHelperCore(false,progress,arguments); }
+
+        private string RunOfficialHelperCore(bool background,Action<string> progress, params string[] arguments)
         {
             var python = Path.Combine(home, "python", "python.exe");
             var script = Path.Combine(home, "install_official.py");
@@ -2691,9 +2699,10 @@ namespace QidongqiPortable
                 };
                 process.ErrorDataReceived += delegate(object sender, DataReceivedEventArgs eventArgs)
                 { if (!String.IsNullOrWhiteSpace(eventArgs.Data) && String.IsNullOrWhiteSpace(error)) error = eventArgs.Data; };
-                if (installingGamePackage) CheckOperationCancelled();
+                if (!background && installingGamePackage) CheckOperationCancelled();
                 process.Start();
-                if (installingGamePackage) { activeInstallerProcess = process; if (operationCancelled) try { process.Kill(); } catch { } }
+                if(background) { bgProcess=process; if(bgCancel) try{process.Kill();}catch{} }
+                if (!background && installingGamePackage) { activeInstallerProcess = process; if (operationCancelled) try { process.Kill(); } catch { } }
                 process.BeginOutputReadLine();
                 process.BeginErrorReadLine();
                 int timeout = arguments.Length > 0 && arguments[0] == "list" ? 90000 : 3600000;
@@ -2704,7 +2713,7 @@ namespace QidongqiPortable
                     throw new TimeoutException("官方下载超时，请检查网络连接后重试。");
                 }
                 process.WaitForExit();
-                if (installingGamePackage) { activeInstallerProcess = null; if (operationCancelled && process.ExitCode != 0) CheckOperationCancelled(); }
+                if (!background && installingGamePackage) { activeInstallerProcess = null; if (operationCancelled && process.ExitCode != 0) CheckOperationCancelled(); }
                 if (process.ExitCode != 0) throw new InvalidDataException(error ?? "官方下载安装进程失败。");
             }
             if (String.IsNullOrWhiteSpace(result)) throw new InvalidDataException("官方下载安装进程没有返回结果。");
@@ -3162,6 +3171,7 @@ namespace QidongqiPortable
 
         private void StartGame(string endpoint = null, LanRoom hosting = null)
         {
+            if(worldBusy){Toast("请等待存档操作结束 / Wait for the save operation");return;}
             if (SelectedVersion.Length == 0) { MessageBox.Show(this, "请先扫描并选择游戏版本。"); return; }
             if (String.IsNullOrWhiteSpace(nameBox.Text) && !PromptForPlayerName()) return;
             if (!IsValidPlayerId(nameBox.Text))
@@ -3392,7 +3402,7 @@ namespace QidongqiPortable
                     BringExistingWindowForward();
                     return;
                 }
-                Application.Run(new MainForm());
+                if (FirstRun.Accept(AppDomain.CurrentDomain.BaseDirectory)) Application.Run(new MainForm());
             }
         }
     }

@@ -11,6 +11,7 @@ import psutil
 import launcher
 import lan
 import mac_lan_ui
+import world_saves
 import install_loader
 from mac_instances import LOADERS, create, import_zip
 from mac_rooms import Rooms, interfaces
@@ -58,6 +59,8 @@ class Session(Rooms):
         if self.file.exists():
             self.cfg.update(json.loads(self.file.read_text(encoding="utf-8")))
         self.room_init()
+        self.background = None
+        self.world_busy = False
         self.searching = False
         self.saved = self.cfg.pop("instances", [])
         self.cfg.setdefault("game","")
@@ -143,6 +146,71 @@ class Session(Rooms):
     def notify(self, text):
         self.window.evaluate_js("window.__ztoast(" + json.dumps(text) + ")")
 
+    def download(self,version,progress):
+        root = self.home / "minecraft"
+        folder = root / "versions" / version
+        folder.mkdir(parents=True, exist_ok=True)
+        marker = folder / ".z-downloading"
+        if version not in self.local:
+            marker.touch()
+            # Older builds wrote interrupted metadata straight to the final path.
+            metadata = folder / (version + ".json")
+            if metadata.is_file():
+                try:
+                    json.loads(metadata.read_text("utf-8"))
+                except (ValueError, UnicodeError):
+                    metadata.replace(metadata.with_suffix(".json.incomplete"))
+        install_official(version, root, progress)
+        progress.commit()
+        if not (folder / (version + ".jar")).is_file() or not (folder / (version + ".json")).is_file():
+            raise RuntimeError("缺少游戏文件 / Missing game files")
+        marker.unlink(missing_ok=True)
+        return root
+
+    def event(self, key, value):
+        self.window.evaluate_js("window."+key+"("+json.dumps(value)+")")
+
+    def background_game(self,version,progress):
+        state,detail="success",""
+        try:
+            self.download(version,progress)
+            with self.lock:
+                self.scan()
+                self.push()
+        except Cancelled:
+            state="cancelled"
+        except Exception as exc:
+            state,detail="error",str(exc)
+        finally:
+            self.background=None
+            self.event("downloadEvent",dict(id=version,state=state,detail=detail))
+
+    def world_action(self,m):
+        op=m["op"]
+        if self.world_busy or not self.cfg.get("version") or (self.busy and (op!="list" or not self.running)):
+            self.event("worldResult",dict(error="请选择实例并关闭游戏 / Select an instance and close the game"))
+            return
+        root=Path(self.cfg["root"])
+        isolated=root/"versions"/self.cfg["version"]
+        game=Path(self.cfg["game"]) if self.cfg.get("game") else (
+            isolated if (isolated/"mods").is_dir() or (isolated/"saves").is_dir() else root)
+        if op!="list" and m["game"]!=str(game.resolve()):
+            self.event("worldResult",dict(error="实例已变化，请刷新 / Refresh the instance"))
+            return
+        if op=="restore" and not self.window.create_confirmation_dialog("ZLauncher",
+                ("Restore this backup? The current world will be backed up first." if self.cfg["lang"]=="en"
+                 else "恢复此备份？将先备份当前世界。")+"\n"+m["name"]+"\n"+m["selected"]):
+            op="list"
+        self.world_busy=True
+        def work():
+            try:
+                result=world_saves.Library(game,self.home).execute(op,m["name"],m["selected"])
+            except Exception as exc:
+                result=dict(error=str(exc))
+            self.world_busy=False
+            self.event("worldResult",result)
+        threading.Thread(target=work,daemon=True).start()
+
     def work(self, action, args=None):
         args = args or {}
         progress = self.progress
@@ -163,24 +231,7 @@ class Session(Rooms):
                 version = args.get("id",self.selected)
                 if not any(r["id"] == version for r in self.catalog):
                     raise ValueError("请选择版本 / Select a release")
-                root = self.home / "minecraft"
-                folder = root / "versions" / version
-                folder.mkdir(parents=True, exist_ok=True)
-                marker = folder / ".z-downloading"
-                if version not in self.local:
-                    marker.touch()
-                    # Older builds wrote interrupted metadata straight to the final path.
-                    metadata = folder / (version + ".json")
-                    if metadata.is_file():
-                        try:
-                            json.loads(metadata.read_text("utf-8"))
-                        except (ValueError, UnicodeError):
-                            metadata.replace(metadata.with_suffix(".json.incomplete"))
-                install_official(version, root, progress)
-                progress.commit()
-                if not (folder / (version + ".jar")).is_file() or not (folder / (version + ".json")).is_file():
-                    raise RuntimeError("缺少游戏文件 / Missing game files")
-                marker.unlink(missing_ok=True)
+                root = self.download(version,progress)
                 with self.lock:
                     self.cfg.update(root=str(root), version=version, game="")
                     self.mode = False
@@ -223,6 +274,8 @@ class Session(Rooms):
             finally:
                 if progress:
                     progress.finish(outcome, result)
+                    if action=="officialDownload":
+                        self.event("downloadEvent",dict(foreground=True,id=version,state=outcome,detail=result))
                 else:
                     self.notify(result)
 
@@ -230,6 +283,30 @@ class Session(Rooms):
         cmd = m["cmd"]
         c = self.cfg
         with self.lock:
+            if cmd=="world":
+                self.world_action(m)
+                return
+            if self.world_busy and cmd in ("host","join","launch","importPack","createInstance"):
+                self.notify("请等待存档操作完成 / Save operation in progress")
+                return
+            if cmd=="bgCancel":
+                if self.background:
+                    self.background.cancel()
+                return
+            if cmd=="bgDownload":
+                version=m["id"]
+                if self.background or self.busy or version in self.local or not any(r["id"]==version for r in self.catalog):
+                    self.event("downloadEvent",dict(id=version,state="error",detail="请检查本机资源或稍后重试 / Check library or retry later"))
+                    return
+                class Target:
+                    def evaluate_js(_,script):
+                        data=json.loads(script[len("window.__ztask("):-1])
+                        self.event("downloadEvent",dict(id=version,state="running",detail=data["detail"],percent=data["percent"]))
+                self.background=Progress(Target(),c["lang"],"officialDownload",version)
+                threading.Thread(target=self.background_game,args=(version,self.background),daemon=True).start()
+                return
+            if self.background and cmd=="officialDownload":
+                raise ValueError("请加入后台队列 / Use the background queue")
             if cmd == "cancelOp":
                 if self.progress:
                     self.progress.cancel()
@@ -405,9 +482,29 @@ if __name__ == "__main__":
             assert mc.runtime.get_executable_path("java-runtime-gamma", d) is None
         sys.exit(0)
     session = Session(HOME)
+    marker=HOME/"agreement-preview-v1.accepted"
+    if not marker.is_file() or marker.read_text(encoding="utf8")!="preview-v1":
+        from AppKit import NSApplication, NSAlert, NSView
+        application=NSApplication.sharedApplication()
+        application.activateIgnoringOtherApps_(True)
+        alert=NSAlert.alloc().init()
+        en=session.cfg["lang"]=="en"
+        alert.setMessageText_("User Agreement" if en else "用户协议")
+        alert.setAccessoryView_(NSView.alloc().initWithFrame_(((0,0),(360,140))))
+        alert.addButtonWithTitle_("Decline" if en else "拒绝")
+        alert.addButtonWithTitle_("Agree" if en else "同意")
+        if alert.runModal()!=1001:
+            sys.exit(0)
+        marker.write_text("preview-v1",encoding="utf8")
     log = (HOME / "launcher.log").open("w", encoding="utf-8", buffering=1)
     sys.stdout = sys.stderr = log
     session.window = webview.create_window("ZLauncher · macOS Preview", html=page(),
                                           js_api=Bridge(session), width=1220, height=760,
                                           min_size=(960, 600))
+    def can_close():
+        if session.background or session.world_busy:
+            session.notify("请等待存档操作完成或取消后台下载 / Finish saving or cancel background downloads")
+            return False
+        return True
+    session.window.events.closing += can_close
     webview.start(gui="cocoa")

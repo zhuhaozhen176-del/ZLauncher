@@ -73,6 +73,15 @@ def run(session, results):
         js("document.getElementById('taskClose').click()")
         print("PASS WKWebView click, cancel, confirm, interrupted HTTP transfer and Range resume, modal progress and file verification")
         js("window.testState=" + json.dumps(session.state()))
+        world=session.home/"minecraft"/"saves"/"Test world"
+        world.mkdir(parents=True)
+        (world/"level.dat").write_bytes(b"test world")
+        js("document.querySelector('[data-page=worlds]').click()")
+        wait("document.querySelector('#worldRows button') !== null")
+        js("document.querySelector('#worldRows button').click()")
+        wait("document.querySelector('#worldRows option') !== null")
+        assert js("document.getElementById('page-worlds').scrollWidth<=document.getElementById('page-worlds').clientWidth+1")
+        print("PASS macOS worlds and snapshot")
         js("document.querySelector('[data-page=lan]').click()")
         assert js("document.getElementById('macHost').offsetHeight>0")
         js("""(function(){

@@ -1,4 +1,6 @@
-# ZLauncher 1.6.5
+# ZLauncher 1.7.0 preview
+
+World backups and restore, optional pre-launch snapshots and background game downloads. The empty agreement is for preview testing only. Downloads below are the previous stable builds.
 
 **[AI data use policy](AI-POLICY.md)** · We object to automated collection, indexing, or model training by Anthropic. Developers remain free to choose their tools, including Claude.
 

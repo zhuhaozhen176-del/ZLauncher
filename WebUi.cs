@@ -40,8 +40,8 @@ namespace QidongqiPortable
             web = new WebView2 { Dock = DockStyle.Fill };
             Controls.Add(web);
             web.BringToFront();
-            webTimer = new System.Windows.Forms.Timer { Interval = 1200 };
-            webTimer.Tick += delegate { if (webReady && !IsDisposed) PushState(false); };
+            webTimer = new System.Windows.Forms.Timer { Interval = 5000 };
+            webTimer.Tick += delegate { if (webReady && !IsDisposed && WindowState != FormWindowState.Minimized && Visible) PushState(false); };
             webTimer.Start();
             FormClosed += delegate
             {
@@ -132,13 +132,16 @@ namespace QidongqiPortable
             if (message == null) return;
             // Return from WebView2 before opening a native modal dialog.
             var cmd = ArgString(message, "cmd");
-            if (cmd == "officialDownload" || cmd == "createInstance")
+            if (cmd == "officialDownload" || cmd == "createInstance" || cmd == "world")
             {
                 await Task.Yield();
                 if (IsDisposed || !Enabled) return;
             }
             try
             {
+                if(worldBusy && (cmd=="deleteProfile" || cmd=="maint" || cmd=="importPack" || cmd=="showLan")){
+                    Toast("请等待存档操作完成 / Save operation in progress"); return;
+                }
                 switch (cmd)
                 {
                     case "ready": PushState(true); break;
@@ -269,11 +272,22 @@ namespace QidongqiPortable
                         }
                         UpdateOfficialSelection();
                         break;
+                    case "world": await WorldAction(message); break;
+                    case "bgDownload": await BackgroundGame(ArgString(message,"id")); break;
+                    case "bgCancel":
+                        bgCancel=true;
+                        try { var p=bgProcess; if(p!=null && !p.HasExited)p.Kill(); }catch(InvalidOperationException){}
+                        break;
                     case "officialDownload":
+                        if(bgRunning) {Toast("请加入后台队列 / Use the background queue");break;}
                         var requested = ArgString(message, "id");
                         if (String.IsNullOrWhiteSpace(requested) || !ArgBool(message, "confirmed"))
                         { Toast("请重新选择版本并确认下载。"); break; }
+                        if(localVersionIds.Contains(requested)) {await DownloadOfficialVersion(requested);break;}
                         await DownloadOfficialVersion(requested);
+                        ToolEvent("downloadEvent",new {id=requested,foreground=true,
+                            state=localVersionIds.Contains(requested)?"success":officialStatus.Text.Contains("取消")?"cancelled":"error",
+                            detail=officialStatus.Text});
                         break;
                     case "contentTab":
                         var tabIndex = ArgInt(message, "tab", 2);
