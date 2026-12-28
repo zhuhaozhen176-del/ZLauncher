@@ -18,20 +18,24 @@ with tempfile.TemporaryDirectory() as t:
     b=lan.prepare(root,game,v)
     assert a['digest']!=b['digest'] and a['modhash']!=b['modhash'] and b['count']==1
     with lan.zipfile.ZipFile(b['path']) as z: assert z.namelist()==['.minecraft/versions/1.18.2/1.18.2.json','instance/mods/m.jar']
+    from unittest.mock import MagicMock
     launcher.BASE=root
+    (root/"ZAccountBootstrap.jar").touch()
+    launcher.ensure_platform_files=lambda *a:None
     launcher.ensure_java=lambda *a:Path('java')
-    launcher.minecraft_launcher_lib.command.get_minecraft_command=lambda *a:['java']
+    launcher.minecraft_launcher_lib.command.get_minecraft_command=lambda *a:['java','-cp','','Main','--accessToken','Z_AUTH_PIPE']
     launcher.minecraft_launcher_lib.natives.extract_natives=lambda *a:None
     launcher.verify_local_files=lambda *a:None
-    launcher.subprocess.call=lambda cmd,cwd:cmd
+    launcher.subprocess.Popen=MagicMock()
     for v in ('1.17.1','1.18.2','1.19.4','1.20.1','1.21.1','26.3'):
         d=root/'versions'/v
         d.mkdir(exist_ok=True)
-        (d/(v+'.json')).write_text(json.dumps(dict(id=v)))
+        (d/(v+'.json')).write_text(json.dumps(dict(id=v,mainClass="Main")))
         try:
-            args=launcher.launch(root,v,'Test',4096,game_directory=game,lan='192.168.1.2:50123')
+            launcher.launch(root,v,'Test',4096,identity=dict(name='Test',uuid='0'*32,xuid='',token='fixture',expires=9999999999),game_directory=game,lan='192.168.1.2:50123')
             assert v!='1.17.1'
-            assert args[1:]==(['--server','192.168.1.2','--port','50123'] if v in ('1.18.2','1.19.4') else ['--quickPlayMultiplayer','192.168.1.2:50123'])
+            args=launcher.subprocess.Popen.call_args.args[0]
+            assert args[args.index("Z_AUTH_PIPE")+1:]==(['--server','192.168.1.2','--port','50123'] if v in ('1.18.2','1.19.4') else ['--quickPlayMultiplayer','192.168.1.2:50123'])
         except ValueError:
             assert v=='1.17.1'
 print('PASS')

@@ -1,6 +1,18 @@
 # ZLauncher 1.7.0 preview
 
-World backups and restore, optional pre-launch snapshots and background game downloads. The empty agreement is for preview testing only. Downloads below are the previous stable builds.
+## 1.7.0 Microsoft sign-in preview · User notice
+
+> [!IMPORTANT]
+> **Game launch is currently blocked in this preview.** In a Windows test, the browser returned to ZLauncher after Microsoft sign-in. Minecraft services then returned HTTP 403 before Java Edition ownership could be verified. Both single-player and LAN play require verification. Sign-in on macOS has not been tested on hardware.
+>
+> This response alone tells us neither the status of the application review nor whether the player owns the game. Keep your existing installation and wait for an update. Never share passwords, verification codes, full callback URLs or tokens in issue reports.
+
+[1.7.0 preview source](https://github.com/zhuhaozhen176-del/ZLauncher/tree/preview/1.7.0) · [Authentication and data handling](https://github.com/zhuhaozhen176-del/ZLauncher/blob/preview/1.7.0/ms_account.py) · [简体中文](README.md)
+
+- Enter your password only on Microsoft's site in your system browser. ZLauncher contacts Microsoft, Xbox and Minecraft services to authenticate, check ownership and retrieve your game profile. Failed verification never falls back to an offline identity.
+- After successful sign-in, choosing Remember stores a refresh token using Windows DPAPI for the current user or macOS Keychain. Decline on shared computers. Signing out of ZLauncher leaves browser and running game sessions active.
+- Use trusted Java runtimes, instances and mods. Check logs and LAN packs for private information before sharing. This preview also adds world backups, restore and background downloads.
+- The **1.6.5 downloads** below use offline nicknames and do not include Microsoft sign-in.
 
 **[AI data use policy](AI-POLICY.md)** · We object to automated collection, indexing, or model training by Anthropic. Developers remain free to choose their tools, including Claude.
 
@@ -27,7 +39,7 @@ ZLauncher is a third-party Minecraft Java Edition launcher for Windows x64. Down
 
 1. Load the official version list in the game library and download a version, or put a complete game ZIP in `game-library` and refresh.
 2. Select a local version, optionally choose Fabric, Forge or NeoForge, and pick an installation folder. Installing loaders or fetching missing dependencies requires internet access.
-3. Enter an offline nickname, select the instance and launch. ZLauncher checks the required Java version and downloads missing runtimes into `runtimes`. Offline profiles cannot join servers that require official authentication.
+3. Sign in with Microsoft and select an instance after ownership verification. See the status above.
 
 You can also import modpacks, manage mods and resource packs, back up saves and export crash logs. LAN play is experimental. The host opens a single-player world to LAN and keeps the launcher running. Guests should compare the verification code with the host before joining. Only share on trusted networks and check mod configurations for personal data first.
 
@@ -46,7 +58,7 @@ You can also import modpacks, manage mods and resource packs, back up saves and 
 
 This source repository excludes game files, personal data, binaries and runtimes. See the separate macOS preview below.
 
-1. Install PowerShell 7, the 64-bit .NET Framework 4.x C# compiler and the WebView2 Runtime. From the Microsoft.Web.WebView2 SDK (tested with 1.0.4370.26), copy the .NET Framework builds of `Microsoft.Web.WebView2.Core.dll` and `Microsoft.Web.WebView2.WinForms.dll`, plus the x64 `WebView2Loader.dll`, into the repository root.
+1. Add javac from JDK 17 or newer to PATH. Install PowerShell 7, the 64-bit .NET Framework 4.x C# compiler and the WebView2 Runtime. From the Microsoft.Web.WebView2 SDK (tested with 1.0.4370.26), copy the .NET Framework builds of `Microsoft.Web.WebView2.Core.dll` and `Microsoft.Web.WebView2.WinForms.dll`, plus the x64 `WebView2Loader.dll`, into the repository root.
 2. Extract embedded Python 3.13 for Windows x64 into `payload/python`. Keep the existing paths in `python313._pth`, add `Lib\site-packages-313` on its own line and enable `import site`. From the repository root, use a system installation of Python 3.13 to run the following commands.
 
 ~~~powershell

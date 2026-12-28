@@ -3,3 +3,4 @@ psutil>=6,<8
 pywebview>=6,<7
 pyinstaller>=6.15,<7
 pillow>=11,<14
+keyring>=25.6,<27

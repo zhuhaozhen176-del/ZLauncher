@@ -9,6 +9,8 @@ import tempfile
 import minecraft_launcher_lib as mc
 import psutil
 import launcher
+import ms_account
+import time
 import lan
 import mac_lan_ui
 import world_saves
@@ -58,6 +60,8 @@ class Session(Rooms):
                         memCustom=False, memMb=3072, customRes=False, width=1280, height=720)
         if self.file.exists():
             self.cfg.update(json.loads(self.file.read_text(encoding="utf-8")))
+        self.account = {}
+        self.signing_in = self.checked_account = False
         self.room_init()
         self.background = None
         self.world_busy = False
@@ -120,7 +124,8 @@ class Session(Rooms):
         if c["version"] and not any(p["root"]==c["root"] and p["version"]==c["version"] for p in self.profiles):
             self.profiles.append(dict(name=c["version"],version=c["version"],root=c["root"],gameDir=c["game"],source="macOS"))
         idx = next((i for i,p in enumerate(self.profiles) if p["root"]==c["root"] and p["version"]==c["version"]),-1)
-        return dict(**c, versions=self.versions, profiles=self.profiles, selIdx=idx,
+        return dict(**dict(c, name=self.account.get("game", {}).get("name", "")),
+                    signedIn=bool(self.account), signingIn=self.signing_in, versions=self.versions, profiles=self.profiles, selIdx=idx,
                     rooms=[dict(player=r["player"],mc=r["mc"],count=r["count"],ip=r["ip"],
                                 port=r["port"],code=r["digest"][:10].upper()) for r in self.rooms],
                     lan=dict(running=self.running[3] if self.running else "", address=self.shared,
@@ -257,6 +262,14 @@ class Session(Rooms):
                 self.register(p)
                 result = "已创建 / Installed · " + p["name"]
             else:
+                if action in ("host","join","launch"):
+                    if not self.account:
+                        raise ValueError("请先登录 / Sign in first")
+                    if self.account["game"]["expires"] <= time.time()+300:
+                        renewed = ms_account.execute("renew", self.account)
+                        if "error" in renewed:
+                            raise ValueError(renewed["error"])
+                        self.account = renewed
                 result = self.play(action,args)
         except Cancelled:
             outcome = "cancelled"
@@ -279,10 +292,45 @@ class Session(Rooms):
                 else:
                     self.notify(result)
 
+    def account_action(self, action):
+        try:
+            result = ms_account.execute(action, self.account)
+            if "error" in result:
+                if action == "logout":
+                    self.account = {}
+                    result["error"] += " · 本机登录可能未清除 / Saved login may remain"
+                self.notify(result["error"])
+                return
+            self.account = result
+            if action == "login" and self.window.create_confirmation_dialog("ZLauncher",
+                    "Remember this account in Keychain? Choose No on shared devices." if self.cfg["lang"]=="en"
+                    else "在钥匙串中记住账号并自动登录？共享电脑请选择否。"):
+                saved = ms_account.execute("remember", result)
+                if "error" in saved:
+                    self.notify(saved["error"])
+                else:
+                    self.account = saved
+        finally:
+            with self.lock:
+                self.signing_in = False
+                self.push()
+
     def dispatch(self, m):
         cmd = m["cmd"]
         c = self.cfg
         with self.lock:
+            if cmd=="account" or (cmd=="ready" and not self.checked_account):
+                if self.signing_in or self.busy:
+                    self.notify("请等待当前操作结束 / Wait for the current operation to finish")
+                    return
+                self.checked_account = self.signing_in = True
+                action = "restore" if cmd=="ready" else "logout" if self.account else "login"
+                self.push()
+                threading.Thread(target=self.account_action, args=(action,), daemon=True).start()
+                return
+            if cmd in ("launch","host","join","publish") and (self.signing_in or not self.account):
+                self.notify("请先登录微软账号 / Sign in with Microsoft first")
+                return
             if cmd=="world":
                 self.world_action(m)
                 return
@@ -365,9 +413,6 @@ class Session(Rooms):
                 if not self.loader:
                     self.push()
                     return
-            if cmd == "join" and not launcher.NAME_PATTERN.fullmatch(c["name"]):
-                self.notify("请先设置玩家名称 / Set your player name first")
-                return
             if cmd in ("importPack","join","createInstance","browseDefaultLocation","browseInstanceLocation"):
                 import webview
                 if cmd == "importPack":
@@ -482,20 +527,23 @@ if __name__ == "__main__":
             assert mc.runtime.get_executable_path("java-runtime-gamma", d) is None
         sys.exit(0)
     session = Session(HOME)
-    marker=HOME/"agreement-preview-v1.accepted"
-    if not marker.is_file() or marker.read_text(encoding="utf8")!="preview-v1":
-        from AppKit import NSApplication, NSAlert, NSView
+    marker=HOME/"agreement-preview-v2.accepted"
+    if not marker.is_file() or marker.read_text(encoding="utf8")!="preview-v2":
+        from AppKit import NSApplication, NSAlert
         application=NSApplication.sharedApplication()
         application.activateIgnoringOtherApps_(True)
         alert=NSAlert.alloc().init()
         en=session.cfg["lang"]=="en"
-        alert.setMessageText_("User Agreement" if en else "用户协议")
-        alert.setAccessoryView_(NSView.alloc().initWithFrame_(((0,0),(360,140))))
+        alert.setMessageText_("ZLauncher 1.7.0 · Preview notice" if en else "ZLauncher 1.7.0 · 测试版使用告知")
+        alert.setInformativeText_(
+            "Windows testing reached Minecraft but received HTTP 403. Mac sign-in is unverified. Without ownership verification, single-player and LAN play are unavailable. Keep your current installation.\n\nEnter passwords only on Microsoft’s site. Remember stores a refresh token in Keychain. Sign out to remove it. Browser sessions remain active.\n\nUse trusted mods and review logs and LAN packs before sharing. Decline exits and asks again next time."
+            if en else
+            "Windows 实测已从微软登录页返回，Minecraft 接口返回 HTTP 403。Mac 登录尚未实机验证。无法确认游戏权益时，单人和局域网游戏均无法启动。请保留现有版本。\n\n只在微软官网输入密码。选择记住后，刷新令牌会存入钥匙串。退出登录可移除凭据，浏览器仍可能保持登录。\n\n仅使用可信模组，分享日志和联机包前请检查隐私信息。拒绝将退出，下次启动时会再次询问。")
         alert.addButtonWithTitle_("Decline" if en else "拒绝")
         alert.addButtonWithTitle_("Agree" if en else "同意")
         if alert.runModal()!=1001:
             sys.exit(0)
-        marker.write_text("preview-v1",encoding="utf8")
+        marker.write_text("preview-v2",encoding="utf8")
     log = (HOME / "launcher.log").open("w", encoding="utf-8", buffering=1)
     sys.stdout = sys.stderr = log
     session.window = webview.create_window("ZLauncher · macOS Preview", html=page(),

@@ -30,11 +30,11 @@ namespace ZLauncherSetup
 
     internal static class InstallerEngine
     {
-        internal const string StandardExe = "Z启动器-离线版.exe";
+        internal const string StandardExe = "Z启动器.exe";
         private static readonly HashSet<string> ProgramFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             StandardExe, "MPL-2.0.txt", "WebView2-LICENSE.txt", "WebView2-NOTICE.txt", "ZLauncher-NOTICES.txt", "Start-Launcher.bat", "README-先读我.md", "ZLauncher.ico", "ZLauncher.png",
-            "PlayerTools.cs", "world_saves.py", "Lan.cs", "lan.py", "Qidongqi.cs", "Localization.cs", "GamePackageInstaller.cs", "CrashAnalyzer.cs", "LaunchMonitor.cs",
+            "Accounts.cs", "ms_account.py", "ZAccountBootstrap.java", "ZAccountBootstrap.jar", "PlayerTools.cs", "world_saves.py", "Lan.cs", "lan.py", "Qidongqi.cs", "Localization.cs", "GamePackageInstaller.cs", "CrashAnalyzer.cs", "LaunchMonitor.cs",
             "MemoryPlanner.cs", "InstanceLaunchSettings.cs", "InstanceMaintenanceUi.cs",
             "ModManagerUi.cs", "OperationProgressForm.cs", "launcher.py", "install_loader.py",
             "install_mrpack.py", "install_official.py", "install_pack.py", "instance_maintenance.py",
@@ -47,7 +47,7 @@ namespace ZLauncherSetup
             if (String.IsNullOrWhiteSpace(selectedExe) || !File.Exists(selectedExe)) return false;
             string name = Path.GetFileName(selectedExe);
             if (!name.Equals(StandardExe, StringComparison.OrdinalIgnoreCase) &&
-                !name.Equals("Z启动器.exe", StringComparison.OrdinalIgnoreCase)) return false;
+                !name.Equals("Z启动器-离线版.exe", StringComparison.OrdinalIgnoreCase)) return false;
             string dir = Path.GetDirectoryName(Path.GetFullPath(selectedExe));
             return File.Exists(Path.Combine(dir, "launcher.py")) &&
                 File.Exists(Path.Combine(dir, "python", "python.exe"));
@@ -57,7 +57,7 @@ namespace ZLauncherSetup
             Action<string> progress)
         {
             if (package == null || !package.CanRead) throw new InvalidDataException(SetupLanguage.Text("安装资源不可读取。", "Cannot read the installation package."));
-            if (exeName != StandardExe && exeName != "Z启动器.exe")
+            if (exeName != StandardExe && exeName != "Z启动器-离线版.exe")
                 throw new InvalidDataException(SetupLanguage.Text("旧启动器 EXE 名称不受支持。", "Unsupported launcher executable name."));
             string root = Path.GetFullPath(destination).TrimEnd(Path.DirectorySeparatorChar);
             string parent = Path.GetDirectoryName(root);

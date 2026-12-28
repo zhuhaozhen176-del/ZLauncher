@@ -544,7 +544,7 @@ namespace QidongqiPortable
 
         public MainForm()
         {
-            Text = "Z启动器 · 离线版 1.7.0";
+            Text = "Z启动器 · 正版登录测试版 1.7.0";
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             ClientSize = new Size(1110, 700);
             FormBorderStyle = FormBorderStyle.FixedSingle;
@@ -588,7 +588,7 @@ namespace QidongqiPortable
             headerSettingsButton.FlatAppearance.BorderSize = 0;
             headerSettingsButton.Click += delegate { tabs.SelectedIndex = tabs.TabPages.Count - 1; };
             header.Controls.Add(headerSettingsButton);
-            var offline = new Label { Text = "● 离线", Location = new Point(1013, 18), Size = new Size(82, 29),
+            var offline = new Label { Text = "Microsoft", Location = new Point(1013, 18), Size = new Size(82, 29),
                 ForeColor = Color.White, TextAlign = ContentAlignment.MiddleCenter,
                 BackColor = Color.FromArgb(14, 91, 175) };
             header.Controls.Add(offline);
@@ -643,7 +643,7 @@ namespace QidongqiPortable
                 navigation.Add(nav);
                 side.Controls.Add(nav);
             }
-            var sideNote = new Label { Text = "本地启动 · 离线身份\n联网仅用于安装", Location = new Point(22, 545),
+            var sideNote = new Label { Text = "Microsoft\nMinecraft Java", Location = new Point(22, 545),
                 Size = new Size(145, 60), ForeColor = Color.FromArgb(129, 150, 173),
                 Font = new Font("Microsoft YaHei UI", 8F) };
             side.Controls.Add(sideNote);
@@ -888,19 +888,18 @@ namespace QidongqiPortable
             tab.Controls.Add(identityTitle);
             var avatar = new AvatarBadge { Location = new Point(26, 78) };
             tab.Controls.Add(avatar);
-            var playerHeading = Label("离线玩家", 106, 82, 220);
+            var playerHeading = Label("Microsoft", 106, 82, 220);
             playerHeading.Font = new Font("Microsoft YaHei UI", 12F, FontStyle.Bold);
             tab.Controls.Add(playerHeading);
-            var offlineBadge = Label("●  可自定义昵称", 106, 111, 220);
+            var offlineBadge = Label("Minecraft Java", 106, 111, 220);
             offlineBadge.ForeColor = Accent;
             tab.Controls.Add(offlineBadge);
             tab.Controls.Add(Label("玩家 ID", 26, 169, 260));
-            nameBox.Location = new Point(26, 199);
-            nameBox.Size = new Size(313, 27);
-            nameBox.MaxLength = 16;
-            nameBox.HandleCreated += delegate { SendMessage(nameBox.Handle, 0x1501, new IntPtr(1), "尽量保持英文"); };
-            nameBox.TextChanged += delegate { UpdatePlayerIdValidation(); };
-            tab.Controls.Add(nameBox);
+            accountButton.Location = new Point(26, 195);
+            accountButton.Size = new Size(313, 34);
+            accountButton.Text = "Microsoft 登录 / Sign in";
+            accountButton.Click += async delegate { await AccountAction(account.game == null ? "login" : "logout"); };
+            tab.Controls.Add(accountButton);
             nameErrorLabel.Location = new Point(26, 231);
             nameErrorLabel.Size = new Size(315, 25);
             nameErrorLabel.ForeColor = Color.Firebrick;
@@ -944,7 +943,7 @@ namespace QidongqiPortable
                 ActiveLinkColor = Accent, BackColor = Color.White };
             launchCredit.LinkClicked += delegate { OpenPclProject(); };
             tab.Controls.Add(launchCredit);
-            var identityNote = Label("离线身份不能进入开启正版验证的服务器。", 26, 456, 313);
+            var identityNote = Label("请在微软官网登录，仅运行可信模组。", 26, 456, 313);
             identityNote.ForeColor = Color.DimGray;
             tab.Controls.Add(identityNote);
             var launch = Button("▶  启动游戏", 26, 508, 313);
@@ -1274,7 +1273,7 @@ namespace QidongqiPortable
             heading.Size = new Size(790, 36);
             tab.Controls.Add(heading);
             tab.Controls.Add(Label("版本信息", 36, 92, 780));
-            var version = Label("Z启动器 · 离线版 1.7.0", 36, 126, 790);
+            var version = Label("Z启动器 · 正版登录测试版 1.7.0", 36, 126, 790);
             version.Font = new Font("Microsoft YaHei UI", 11F, FontStyle.Bold);
             version.ForeColor = Ink;
             version.Size = new Size(790, 32);
@@ -3169,13 +3168,11 @@ namespace QidongqiPortable
             RefreshContent(page);
         }
 
-        private void StartGame(string endpoint = null, LanRoom hosting = null)
+        private async void StartGame(string endpoint = null, LanRoom hosting = null)
         {
             if(worldBusy){Toast("请等待存档操作结束 / Wait for the save operation");return;}
             if (SelectedVersion.Length == 0) { MessageBox.Show(this, "请先扫描并选择游戏版本。"); return; }
-            if (String.IsNullOrWhiteSpace(nameBox.Text) && !PromptForPlayerName()) return;
-            if (!IsValidPlayerId(nameBox.Text))
-            { UpdatePlayerIdValidation(); MessageBox.Show(this, "玩家 ID 含有不支持的文字或符号，无法启动游戏。"); nameBox.Focus(); return; }
+            if (!await EnsurePlayer() || IsDisposed) return;
             var gameDir = GameDirectory();
             if (gameDir == null) { MessageBox.Show(this, "游戏目录无效，请重新选择或扫描实例。", "启动失败"); return; }
             var launcher = Path.Combine(home, "launcher.py");
@@ -3195,7 +3192,7 @@ namespace QidongqiPortable
             try
             {
                 var args = QuoteCommandArg(launcher) + " launch " + QuoteCommandArg(GameRoot) +
-                    " " + QuoteCommandArg(version) + " " + QuoteCommandArg(nameBox.Text) +
+                    " " + QuoteCommandArg(version) + " " + QuoteCommandArg(Player) +
                     " " + memoryMb;
                 if (SelectedCustomResolution()) args += " " + SelectedWidth() + " " + SelectedHeight();
                 args += " --game-dir " + QuoteCommandArg(gameDir);
@@ -3210,14 +3207,14 @@ namespace QidongqiPortable
                 if (endpoint == null) {
                     monitor.LanGame=gameDir;
                     monitor.LanVersion=version;
-                    monitor.LanPlayer=nameBox.Text;
+                    monitor.LanPlayer=Player;
                 }
                 var currentMonitor = monitor;
                 monitor.GameFinished += delegate { activeLaunches.Remove(currentMonitor); };
                 activeLaunches.Add(monitor);
                 monitor.Show(this);
                 if (hosting != null) AttachLan(monitor, hosting);
-                monitor.Begin(info);
+                monitor.Begin(info, json.Serialize(account.game));
             }
             catch (Exception error)
             {
@@ -3231,69 +3228,6 @@ namespace QidongqiPortable
             if (String.IsNullOrEmpty(value) || value.IndexOf('"') >= 0)
                 throw new InvalidDataException("启动参数包含不支持的字符。");
             return "\"" + (value.EndsWith("\\", StringComparison.Ordinal) ? value + "." : value) + "\"";
-        }
-
-        private static bool IsValidPlayerId(string value)
-        {
-            return !String.IsNullOrEmpty(value) && value.Length <= 16 &&
-                System.Text.RegularExpressions.Regex.IsMatch(value, @"\A[A-Za-z0-9\u3400-\u9FFF\uF900-\uFAFF]+\z");
-        }
-
-        private bool PromptForPlayerName()
-        {
-            using (var dialog = new Form())
-            {
-                dialog.Text = "设置玩家名字";
-                dialog.ClientSize = new Size(440, 215);
-                dialog.FormBorderStyle = FormBorderStyle.FixedDialog;
-                dialog.MaximizeBox = false;
-                dialog.MinimizeBox = false;
-                dialog.ShowInTaskbar = false;
-                dialog.StartPosition = FormStartPosition.CenterParent;
-                dialog.Font = Font;
-                dialog.BackColor = Color.White;
-                var title = Label("设置一个名字吧", 22, 18, 380);
-                title.Font = new Font("Microsoft YaHei UI", 13F, FontStyle.Bold);
-                title.ForeColor = Accent;
-                dialog.Controls.Add(title);
-                var hint = Label("玩家 ID（1–16 位英文字母、常用汉字或数字）", 22, 58, 395);
-                hint.ForeColor = Color.DimGray;
-                dialog.Controls.Add(hint);
-                var input = new TextBox { Location = new Point(22, 89), Size = new Size(395, 28),
-                    MaxLength = 16, Text = nameBox.Text.Trim() };
-                dialog.Controls.Add(input);
-                var error = Label("", 22, 123, 390);
-                error.ForeColor = Color.Firebrick;
-                dialog.Controls.Add(error);
-                var confirm = Button("保存并启动", 254, 164, 163);
-                confirm.Size = new Size(163, 36);
-                StylePrimary(confirm);
-                confirm.Click += delegate
-                {
-                    var value = input.Text.Trim();
-                    if (!IsValidPlayerId(value))
-                    { error.Text = "请输入有效的玩家 ID。"; input.Focus(); return; }
-                    nameBox.Text = value;
-                    SaveSettings();
-                    dialog.DialogResult = DialogResult.OK;
-                    dialog.Close();
-                };
-                dialog.Controls.Add(confirm);
-                var cancel = Button("取消", 156, 164, 86);
-                cancel.Size = new Size(86, 36);
-                cancel.DialogResult = DialogResult.Cancel;
-                dialog.Controls.Add(cancel);
-                dialog.AcceptButton = confirm;
-                dialog.CancelButton = cancel;
-                dialog.Shown += delegate { input.Focus(); };
-                return dialog.ShowDialog(this) == DialogResult.OK;
-            }
-        }
-
-        private void UpdatePlayerIdValidation()
-        {
-            nameErrorLabel.Text = String.IsNullOrEmpty(nameBox.Text) || IsValidPlayerId(nameBox.Text) ? "" :
-                "不支持该文字或符号";
         }
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
@@ -3344,7 +3278,7 @@ namespace QidongqiPortable
 
     internal static class Program
     {
-        private const string WindowTitle = "Z启动器 · 离线版";
+        private const string WindowTitle = "Z启动器 · 正版登录测试版";
 
         private delegate bool EnumWindowsCallback(IntPtr window, IntPtr parameter);
 
@@ -3373,7 +3307,7 @@ namespace QidongqiPortable
                 GetWindowText(candidate, title, title.Capacity);
                 GetClassName(candidate, className, className.Capacity);
                 if ((title.ToString().StartsWith(WindowTitle, StringComparison.Ordinal) ||
-                    title.ToString().StartsWith("Z Launcher · Offline Edition", StringComparison.Ordinal)) &&
+                    title.ToString().StartsWith("Z Launcher · Microsoft Preview", StringComparison.Ordinal)) &&
                     className.ToString().StartsWith("WindowsForms10.Window", StringComparison.Ordinal))
                 {
                     window = candidate;

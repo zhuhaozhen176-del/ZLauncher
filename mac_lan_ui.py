@@ -22,7 +22,7 @@ PAGE = """
 <h3><svg class="ic"><use href="#i-lan"/></svg><span data-en="Host a room">创建房间</span></h3>
 <div class="readout" aria-live="polite"><b id="macGame"></b><div id="macStatus"></div><div id="macAddress" class="mono"></div></div>
 <p class="note" data-en="In a single-player world, press Esc → Open to LAN. Enter the port shown in chat.">进入单人世界，按 Esc → 对局域网开放，填入聊天栏显示的端口。</p>
-<div id="macStart"><label class="pair note"><input id="macHelper" type="checkbox">OfflineLAN · Fabric + API</label>
+<div id="macStart">
 <div class="pair" style="margin-top:12px"><button class="btn primary" id="macHost" data-en="Start as host">启动游戏并开房</button>
 <button class="btn" id="macExport" data-cmd="exportLan" data-en="Export ZIP">导出联机包</button></div></div>
 <div class="pair" id="macAttach"><input id="macPort" class="mono" type="text" inputmode="numeric" maxlength="5" aria-label="LAN port" placeholder="1024 – 65535">
@@ -39,7 +39,7 @@ PAGE = """
 </section>"""
 
 SCRIPT = """
-  $("macHost").onclick=()=>send("host",{helper:$("macHelper").checked});
+  $("macHost").onclick=()=>send("host");
   $("macSearch").onclick=()=>send("scanLan",{target:$("macIP").value.trim()});
   $("macPublish").onclick=()=>send("publish",{port:$("macPort").value.trim()});
   $("macIP").onkeydown=e=>{if(e.key==="Enter")$("macSearch").click()};

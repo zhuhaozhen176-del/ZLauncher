@@ -117,6 +117,7 @@ class MacTests(unittest.TestCase):
             proc = Mock(pid=os.getpid())
             proc.poll.return_value = None
             session.running = (proc,Path(tmp),Path(tmp),"1.20.1","Alex")
+            session.account={"game":{"name":"Alex"}}
             session.cfg["name"] = "Other"
             self.assertTrue(session.listening(proc,port))
             ready = threading.Event()
@@ -144,19 +145,20 @@ class MacTests(unittest.TestCase):
             folder = root / "versions" / "1.20.1"
             folder.mkdir(parents=True)
             (folder / "1.20.1.json").write_text(json.dumps({
-                "id": "1.20.1", "javaVersion": {"majorVersion": 17, "component": "java-runtime-gamma"}
+                "id": "1.20.1", "mainClass":"main", "javaVersion": {"majorVersion": 17, "component": "java-runtime-gamma"}
             }))
             session.scan()
             self.assertEqual(session.state()["version"], "1.20.1")
             with patch.object(app.launcher.sys, "platform", "darwin"), \
                  patch.object(Path, "home", return_value=home), \
                  patch.object(app.mc.runtime, "get_executable_path", return_value=app.sys.executable), \
-                 patch.object(app.mc.command, "get_minecraft_command", return_value=["java", "-cp", "", "main"]), \
+                 patch.object(app.mc.command, "get_minecraft_command", return_value=["java", "-cp", "", "main", "--accessToken", "Z_AUTH_PIPE"]), \
                  patch.object(app.mc.natives, "extract_natives"), \
                  patch.object(app.launcher.subprocess, "Popen") as call:
                 proc = call.return_value.__enter__.return_value
                 proc.stdout = []
                 proc.wait.return_value = 0
+                session.account={"game":dict(name="Alex", expires=9999999999, uuid="0"*32, token="test", xuid="")}
                 session.work("launch")
                 self.assertEqual(session.status, "Minecraft exit: 0")
                 self.assertIn("-XstartOnFirstThread", call.call_args.args[0])

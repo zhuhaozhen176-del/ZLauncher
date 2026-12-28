@@ -12,21 +12,25 @@ using System.Windows.Forms;
 namespace QidongqiPortable {
 internal static class FirstRun {
     internal static bool Accept(string home) {
-        string path=Path.Combine(home,"agreement-preview-v1.accepted");
+        string path=Path.Combine(home,"agreement-preview-v2.accepted");
         try {
-            if(File.Exists(path) && File.ReadAllText(path)=="preview-v1") return true;
+            if(File.Exists(path) && File.ReadAllText(path)=="preview-v2") return true;
             bool en=Localization.IsEnglish;
-            using(var form=new Form {Text=en?"User Agreement":"用户协议",ClientSize=new Size(500,320),
+            using(var form=new Form {Text=en?"ZLauncher 1.7.0 · Preview notice":"ZLauncher 1.7.0 · 测试版使用告知",ClientSize=new Size(500,320),
                 BackColor=Color.White,StartPosition=FormStartPosition.CenterScreen,Font=SystemFonts.MessageBoxFont,
                 FormBorderStyle=FormBorderStyle.FixedDialog,MinimizeBox=false,MaximizeBox=false}) {
                 var yes=new Button {Text=en?"Agree":"同意",DialogResult=DialogResult.OK,Bounds=new Rectangle(346,261,130,36),
                     BackColor=Color.FromArgb(19,105,199),ForeColor=Color.White,FlatStyle=FlatStyle.Flat};
                 var no=new Button {Text=en?"Decline":"拒绝",DialogResult=DialogResult.Cancel,Bounds=new Rectangle(206,261,130,36)};
                 form.Controls.Add(new Label {Text=form.Text,Font=new Font(form.Font.FontFamily,15,FontStyle.Bold),Bounds=new Rectangle(22,18,450,34)});
-                form.Controls.Add(new Panel {Bounds=new Rectangle(24,62,452,178),BorderStyle=BorderStyle.FixedSingle});
+                var notice=en
+                    ? "Microsoft sign-in returned to ZLauncher, but Minecraft denied access (HTTP 403). Until access works, this preview cannot verify ownership or start single-player or LAN games. Keep your current installation.\r\n\r\nSign in only on Microsoft’s site in your browser. If you choose Remember, Windows encrypts a refresh token for your Windows account. Sign out to clear it. Browser sessions remain active.\r\n\r\nUse trusted mods only. Check logs and LAN packs for private data before sharing. Decline exits and asks again next time."
+                    : "本次实测中，微软登录已返回启动器，但 Minecraft 拒绝了访问（HTTP 403）。验证恢复前，本测试版无法确认游戏权益，也无法启动单人或局域网游戏。请保留现有版本。\r\n\r\n只在浏览器的微软官网输入密码。选择记住后，Windows 会为当前用户加密保存刷新令牌。退出登录可清除本机凭据，浏览器仍可能保持登录。\r\n\r\n请仅使用可信模组。分享日志或联机包前请检查隐私信息。拒绝将退出，下次启动时会再次询问。";
+                form.Controls.Add(new TextBox {Name="notice",Text=notice,ReadOnly=true,Multiline=true,WordWrap=true,
+                    ScrollBars=ScrollBars.Vertical,BackColor=Color.White,Bounds=new Rectangle(24,62,452,178)});
                 form.Controls.Add(no);form.Controls.Add(yes);form.CancelButton=no;
                 if(form.ShowDialog()!=DialogResult.OK) return false;
-                File.WriteAllText(path,"preview-v1");
+                File.WriteAllText(path,"preview-v2");
                 return true;
             }
         } catch(Exception ex) { MessageBox.Show(ex.Message,"ZLauncher"); return false; }

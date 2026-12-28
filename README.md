@@ -1,6 +1,18 @@
 # Z 启动器 · ZLauncher 1.7.0 测试版
 
-新增世界备份与恢复、可选启动前自动备份和后台游戏下载。空白协议仅用于测试。下方下载链接指向上一版。
+## 1.7.0 正版登录测试版 · 用户告知
+
+> [!IMPORTANT]
+> **当前无法通过测试版启动游戏。** Windows 实测中，微软网页登录已返回 Z 启动器，随后 Minecraft 游戏服务返回 HTTP 403，未能验证 Java 版游戏权益。单人和局域网游戏均需通过验证。Mac 登录尚未实机验证。
+>
+> 403 只说明此次请求被拒绝，无法据此判断应用审核结果或玩家的游戏所有权。请保留现有安装，等待项目更新。反馈时请勿附上密码、验证码、完整登录回调地址或令牌。
+
+[查看 1.7.0 测试版源码](https://github.com/zhuhaozhen176-del/ZLauncher/tree/preview/1.7.0) · [登录与数据处理代码](https://github.com/zhuhaozhen176-del/ZLauncher/blob/preview/1.7.0/ms_account.py) · [English](README.en.md)
+
+- 登录时只在系统浏览器中的微软页面输入密码。启动器向微软、Xbox 和 Minecraft 服务请求授权，验证游戏权益并获取玩家档案。验证失败时不会切换到离线身份。
+- 登录成功后可选择记住账号。选择记住时，Windows 使用当前用户的 DPAPI 加密保存刷新令牌，macOS 使用钥匙串。共享电脑请选择不记住。退出启动器账号不会注销浏览器或正在运行的游戏。
+- 仅运行可信的 Java、游戏实例和模组。分享诊断日志或联机包前请检查个人信息。测试版还增加了存档备份、恢复及后台下载。
+- 下方安装包是 **1.6.5 历史版本**，使用离线昵称，不含本次微软登录功能。
 
 **[AI 数据使用声明](AI-POLICY.zh-CN.md)** · 我们反对 Anthropic 自动采集、索引源码或将其用于模型训练。开发者仍可自行选择工具，包括 Claude。
 
@@ -27,7 +39,7 @@ Z 启动器是面向 Windows x64 的第三方 Minecraft Java 版启动器。把�
 
 1. 在游戏资源库加载官方版本列表并选择下载，或把完整游戏 ZIP 放进 `game-library` 后刷新。
 2. 选中本地版本，按需选择 Fabric、Forge 或 NeoForge，指定安装目录并创建实例。首次安装加载器或补齐依赖需要联网。
-3. 设置离线昵称，选中实例并启动。启动器按版本检查 Java，缺少时下载到 `runtimes`。离线身份不能加入要求正版验证的服务器。
+3. 通过微软账号登录并完成权益验证后，选择实例启动。当前测试状态见页首。
 
 也可以导入整合包、管理模组和资源包、备份存档或在崩溃后导出日志。局域网联机处于测试阶段。房主开放单人世界并保持启动器运行，好友核对校验码后加入。请仅在可信网络中分享，并先检查模组配置是否包含私人信息。
 
@@ -46,7 +58,7 @@ Z 启动器是面向 Windows x64 的第三方 Minecraft Java 版启动器。把�
 
 这是源码仓库，不包含游戏、个人数据、编译产物或运行环境。macOS 预览版使用独立入口，见下文。
 
-1. 准备 PowerShell 7、Windows .NET Framework 4.x 的 64 位 C# 编译器和 WebView2 Runtime。从 Microsoft.Web.WebView2 SDK（本次使用 1.0.4370.26）将 .NET Framework 版 `Microsoft.Web.WebView2.Core.dll`、`Microsoft.Web.WebView2.WinForms.dll` 和 x64 的 `WebView2Loader.dll` 放在仓库根目录。
+1. 将 JDK 17 或更新版本的 javac 加入 PATH。准备 PowerShell 7、Windows .NET Framework 4.x 的 64 位 C# 编译器和 WebView2 Runtime。从 Microsoft.Web.WebView2 SDK（本次使用 1.0.4370.26）将 .NET Framework 版 `Microsoft.Web.WebView2.Core.dll`、`Microsoft.Web.WebView2.WinForms.dll` 和 x64 的 `WebView2Loader.dll` 放在仓库根目录。
 2. 将 Windows x64 嵌入式 Python 3.13 解压到 `payload/python`。在 `python313._pth` 中保留原有路径，添加一行 `Lib\site-packages-313`，启用 `import site`。用系统 Python 3.13 在仓库根目录执行下列命令。
 
 ~~~powershell

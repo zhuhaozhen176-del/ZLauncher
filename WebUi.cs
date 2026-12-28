@@ -75,6 +75,8 @@ namespace QidongqiPortable
                     }
                     catch { /* Opening the system browser is best effort. */ }
                 };
+                var localPage = new Uri(Path.Combine(home, "ui.html")).AbsoluteUri;
+                web.CoreWebView2.NavigationStarting += (s,e) => { if(!new Uri(localPage).Equals(new Uri(e.Uri))) e.Cancel=true; };
                 web.CoreWebView2.WebMessageReceived += OnWebMessage;
                 web.CoreWebView2.NavigationCompleted += delegate
                 {
@@ -95,7 +97,7 @@ namespace QidongqiPortable
             }
         }
 
-        private void RestoreLegacyUi()
+        private async void RestoreLegacyUi()
         {
             webReady = false;
             if (webTimer != null) { webTimer.Stop(); webTimer.Dispose(); webTimer = null; }
@@ -103,6 +105,7 @@ namespace QidongqiPortable
             FormBorderStyle = FormBorderStyle.FixedSingle;
             ClientSize = new Size(1110, 700);
             foreach (Control control in Controls) control.Visible = true;
+            if(!checkedAccount) { checkedAccount=true; await AccountAction("restore"); }
         }
 
         private static string ArgString(Dictionary<string, object> args, string key)
@@ -126,6 +129,7 @@ namespace QidongqiPortable
 
         private async void OnWebMessage(object sender, CoreWebView2WebMessageReceivedEventArgs args)
         {
+            if(!new Uri(Path.Combine(home,"ui.html")).Equals(new Uri(args.Source))) return;
             Dictionary<string, object> message = null;
             try { message = json.Deserialize<Dictionary<string, object>>(args.TryGetWebMessageAsString()); }
             catch { return; }
@@ -144,7 +148,14 @@ namespace QidongqiPortable
                 }
                 switch (cmd)
                 {
-                    case "ready": PushState(true); break;
+                    case "ready":
+                        PushState(true);
+                        if(!checkedAccount) { checkedAccount=true; await AccountAction("restore"); }
+                        break;
+                    case "account":
+                        await Task.Yield();
+                        if(!IsDisposed && Enabled) await AccountAction(account.game==null ? "login" : "logout");
+                        break;
                     case "win:drag":
                         WebUiReleaseCapture();
                         WebUiSendMessage(Handle, 0xA1, (IntPtr)2, IntPtr.Zero);
@@ -429,7 +440,7 @@ namespace QidongqiPortable
             return new Dictionary<string, object>
             {
                 { "lang", Localization.IsEnglish ? "en" : "zh" },
-                { "name", nameBox.Text },
+                { "name", Player }, { "signedIn", account.game!=null }, { "signingIn", signingIn },
                 { "profiles", profileRows },
                 { "selIdx", selectedProfile == null ? -1 : profiles.IndexOf(selectedProfile) },
                 { "root", GameRoot },

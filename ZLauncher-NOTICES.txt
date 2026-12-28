@@ -3,8 +3,7 @@ This Source Code Form is subject to the terms of the Mozilla Public License,
 v. 2.0. If a copy of the MPL was not distributed with this file, You can
 obtain one at https://mozilla.org/MPL/2.0/.
 
-Source code for this release
-https://github.com/zhuhaozhen176-del/ZLauncher/tree/preview/1.7.0
+Microsoft login preview. Launcher sources (.cs, .py and .java) are included in the Windows installation.
 See MPL-2.0.txt for the license in the Windows installation.
 
 Third-party components retain their respective licenses.

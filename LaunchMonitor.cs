@@ -59,14 +59,13 @@ namespace QidongqiPortable
                         using (var input = new FileStream(item.Key, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
                         using (var destination = logEntry.Open())
                         {
-                            var buffer = new byte[64 * 1024];
-                            long remaining = size;
-                            while (remaining > 0)
-                            {
-                                int count = input.Read(buffer, 0, (int)Math.Min(buffer.Length, remaining));
-                                if (count == 0) break;
-                                destination.Write(buffer, 0, count);
-                                remaining -= count;
+                            using (var reader = new StreamReader(input))
+                            using (var writer = new StreamWriter(destination, new UTF8Encoding(false))) {
+                                string line;
+                                while ((line=reader.ReadLine())!=null)
+                                    writer.WriteLine(System.Text.RegularExpressions.Regex.IsMatch(line,
+                                        @"(?i)access[_-]?token|refresh[_-]?token|bearer |XBL3\.0|eyJ[\w-]+\.|--session\b")
+                                        ? "[sensitive line omitted]" : line);
                             }
                         }
                     }
@@ -289,7 +288,7 @@ namespace QidongqiPortable
             output.ScrollToCaret();
         }
 
-        public void Begin(ProcessStartInfo start)
+        public void Begin(ProcessStartInfo start, string session)
         {
             var process = new Process { StartInfo = start };
             activeProcess = process;
@@ -297,7 +296,10 @@ namespace QidongqiPortable
             process.ErrorDataReceived += delegate(object sender, DataReceivedEventArgs args) { QueueLine(args.Data); };
             try
             {
+                start.RedirectStandardInput = true;
                 process.Start();
+                process.StandardInput.WriteLine(session);
+                process.StandardInput.Close();
                 process.BeginOutputReadLine();
                 process.BeginErrorReadLine();
             }

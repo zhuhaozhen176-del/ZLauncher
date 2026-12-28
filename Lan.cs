@@ -128,7 +128,7 @@ internal sealed partial class MainForm {
             list.SelectedIndexChanged+=delegate {join.Enabled=list.SelectedItems.Count==1;};
             var helper=new CheckBox {Text="Fabric 房主临时加载 OfflineLAN（需 Fabric API，首次从 Modrinth 下载）",Location=new Point(24,501),Size=new Size(740,28)};
             var running=RunningLanGame();
-            helper.Enabled=lanMonitor==null && running==null;
+            helper.Visible=false;
             if(running!=null && lanMonitor==null)
                 lanState.Text="游戏正在运行。请在世界中对局域网开放，然后填写游戏显示的端口。";
             var manual=Button("填写游戏端口",607,64,168);
@@ -185,11 +185,11 @@ internal sealed partial class MainForm {
             }
         }
     }
-    void PrepareLan(bool host,bool helper=false,LaunchMonitorForm live=null,int port=0) {
+    async void PrepareLan(bool host,bool helper=false,LaunchMonitorForm live=null,int port=0) {
         var game=GameDirectory();
         if(game==null || installingGamePackage || lanMonitor!=null) {MessageBox.Show(this,"请先选择有效实例并结束已有共享。");return;}
         if(host && Networks().Length==0){MessageBox.Show(this,"请先连接局域网。");return;}
-        if(host && live==null && !IsValidPlayerId(nameBox.Text) && !PromptForPlayerName()) return;
+        if(host && live==null && !await EnsurePlayer()) return;
         LanRoom room=null;
         using(var progress=new OperationProgressForm("导出联机整合包","","","",CancelCurrentOperation)) {
             progress.Run(this,async delegate {
@@ -204,7 +204,7 @@ internal sealed partial class MainForm {
             if(progress.Failure!=null || progress.WasCancelled || room==null) return;
         }
         if(!host) {Process.Start("explorer.exe","/select,\""+room.path+"\"");return;}
-        room.player=nameBox.Text; room.ticket=Guid.NewGuid().ToString("N");
+        room.player=Player; room.ticket=Guid.NewGuid().ToString("N");
         if(live!=null) {
             if(!activeLaunches.Contains(live) || !GameOwnsPort(live.GamePid,port)) {
                 MessageBox.Show(this,"游戏端口已关闭，请重新对局域网开放。"); return;
@@ -266,10 +266,10 @@ internal sealed partial class MainForm {
             }
         } catch(Exception e) {if(hostRoom==room){StopLan();MessageBox.Show(this,"发布房间失败，请检查端口 38461 是否被占用。\n"+e.Message);}}
     }
-    void JoinLan(LanRoom r) {
+    async void JoinLan(LanRoom r) {
         if(installingGamePackage) return;
-        if(!IsValidPlayerId(nameBox.Text) && !PromptForPlayerName()) return;
-        if(String.Equals(nameBox.Text,r.player,StringComparison.OrdinalIgnoreCase)) {MessageBox.Show(this,"玩家 ID 与房主重复，请改名后加入。");return;}
+        if(!await EnsurePlayer()) return;
+        if(String.Equals(Player,r.player,StringComparison.OrdinalIgnoreCase)) {MessageBox.Show(this,"玩家与房主相同，请使用不同的正版账号。");return;}
         GameProfile result=null;
         using(var progress=new OperationProgressForm("加入局域网房间","","","",CancelCurrentOperation)) {
             progress.Run(this,async delegate {

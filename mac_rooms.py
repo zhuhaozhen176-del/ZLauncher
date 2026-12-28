@@ -191,17 +191,14 @@ class Rooms:
             import subprocess
             subprocess.run(["open", "-R", info["path"]], check=False)
             return info["path"]
-        if not launcher.NAME_PATTERN.fullmatch(c["name"]):
-            raise ValueError("请设置玩家名称 / Set a player name")
+        identity = self.account["game"]
+        c["name"] = identity["name"]
         problems = warnings(game)
         if problems and not self.window.create_confirmation_dialog(
                 "macOS · 兼容性 / Compatibility", "以下模组可能不兼容。继续？\nPossible issues. Continue?\n" + "\n".join(problems[:12])):
             return "已取消 / Cancelled"
-        helper = False
         if cmd == "host":
             interfaces()
-            if args.get("helper"):
-                helper = bool(lan.offline_helper(root, game, version))
             self.host = dict(lan.prepare(root, game, version), player=c["name"], ticket=os.urandom(16).hex())
             self.message("请在游戏内对局域网开放 / Open to LAN · " + self.host["digest"][:10].upper())
         size = (c["width"], c["height"]) if c["customRes"] else (None, None)
@@ -212,7 +209,7 @@ class Rooms:
                 self.push()
         try:
             code = launcher.launch(root, version, c["name"], self.state()["memAlloc"], *size,
-                                   game_directory=game, lan_helper=helper,
+                                   game_directory=game, identity=identity,
                                    lan=f"{room['ip']}:{room['port']}" if room else None,
                                    on_line=self.game_line, on_started=started)
             return f"Minecraft exit: {code}"

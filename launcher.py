@@ -7,22 +7,21 @@ Launch argument construction and native extraction use minecraft-launcher-lib
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
 import sys
-import uuid
+import time
 
 import minecraft_launcher_lib
 
 
 BASE = Path(__file__).resolve().parent
 sys.path.insert(0, str(BASE))
+import ms_account
 from java_runtime import ensure_java
-NAME_PATTERN = re.compile(r"[A-Za-z0-9\u3400-\u9FFF\uF900-\uFAFF]{1,16}\Z")
 
 
 class LaunchError(Exception):
@@ -105,9 +104,23 @@ def list_versions(root: Path) -> list[dict]:
     return result
 
 
-def offline_uuid(username: str) -> str:
-    digest = hashlib.md5(("OfflinePlayer:" + username).encode("utf-8")).digest()
-    return uuid.UUID(bytes=digest, version=3).hex
+def protected_command(command, main, identity):
+    bootstrap = BASE / "ZAccountBootstrap.jar"
+    if not bootstrap.is_file() or main not in command or command.count("Z_AUTH_PIPE") != 1:
+        raise LaunchError("游戏登录参数异常 / Invalid game login arguments")
+    index = command.index(main)
+    cp = command.index("-cp")+1
+    if cp >= index or command.index("Z_AUTH_PIPE") <= index:
+        raise LaunchError("不支持的启动参数 / Unsupported arguments")
+    command[cp] = str(bootstrap) + os.pathsep + command[cp]
+    command.insert(index, "ZAccountBootstrap")
+    return [s.replace("${clientid}", ms_account.CLIENT).replace("${auth_xuid}", identity["xuid"]) for s in command]
+
+
+def safe_line(line, token):
+    if token in line or re.search(r"(?i)access[_-]?token|refresh[_-]?token|bearer |XBL3\.0|eyJ[\w-]+\.", line):
+        return "[ZLauncher] sensitive log omitted\n"
+    return line
 
 
 def verify_local_files(root: Path, version: str, command: list[str]) -> None:
@@ -194,9 +207,11 @@ def ensure_platform_files(root, version):
 
 def launch(root: Path, version: str, username: str, memory_mb: int,
            width: int | None = None, height: int | None = None,
-           game_directory: Path | None = None, lan=None, lan_helper=False, on_line=None, on_started=None) -> int:
-    if not NAME_PATTERN.fullmatch(username):
-        raise LaunchError("玩家 ID 须为 1–16 位英文字母、常用汉字或数字，不能包含其他符号。")
+           game_directory: Path | None = None, lan=None, lan_helper=False, on_line=None, on_started=None, identity=None) -> int:
+    if not identity or identity["name"] != username or identity["expires"] <= time.time():
+        raise LaunchError("请先登录 / Sign in first")
+    if lan_helper:
+        raise LaunchError("OfflineLAN unavailable")
     if not 1024 <= memory_mb <= 65536:
         raise LaunchError("内存设置须在 1024–65536 MB 之间。")
     if (width is None) != (height is None):
@@ -221,11 +236,11 @@ def launch(root: Path, version: str, username: str, memory_mb: int,
     natives_dir.mkdir(parents=True, exist_ok=True)
     options = {
         "username": username,
-        "uuid": offline_uuid(username),
-        "token": "0",
+        "uuid": identity["uuid"],
+        "token": "Z_AUTH_PIPE",
         "executablePath": str(java),
         "jvmArguments": ["-Xms512M", f"-Xmx{memory_mb}M"],
-        "launcherName": "ZLauncherOffline",
+        "launcherName": "ZLauncher",
         "launcherVersion": "1.7.0",
         "gameDirectory": str(game_dir),
         "nativesDirectory": str(natives_dir),
@@ -233,12 +248,6 @@ def launch(root: Path, version: str, username: str, memory_mb: int,
     if width is not None:
         options.update({"customResolution": True,
                         "resolutionWidth": str(width), "resolutionHeight": str(height)})
-    if lan_helper:
-        from lan import base_version
-        helper = cache_home / "cache" / "lan-helper" / base_version(root, version) / "offlinelan.jar"
-        if not helper.is_file():
-            raise LaunchError("未找到联机辅助组件")
-        options["jvmArguments"].append("-Dfabric.addMods=" + str(helper))
     if sys.platform == "darwin" or lan or (root / ".zlan-package").is_file():
         ensure_platform_files(root, version)
     command = minecraft_launcher_lib.command.get_minecraft_command(version, root, options)
@@ -256,27 +265,31 @@ def launch(root: Path, version: str, username: str, memory_mb: int,
         else:
             command.extend(["--server", host, "--port", port])
     verify_local_files(root, version, command)
+    command = protected_command(command, read_version(root, version)["mainClass"], identity)
     import world_saves
     world_saves.before_launch(game_dir)
     print(f"正在从本地启动 {version}；Java {major}；游戏目录 {game_dir}", flush=True)
-    print("此模式没有微软登录令牌，不能进入要求正版验证的服务器。", flush=True)
     minecraft_launcher_lib.natives.extract_natives(version, root, natives_dir)
-    if on_line:
-        with subprocess.Popen(command, cwd=game_dir, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                              text=True, errors="replace") as proc:
-            if on_started:
-                on_started(proc)
-            for line in proc.stdout:
-                print(line, end="")
+    if identity["expires"] <= time.time():
+        raise LaunchError("登录已过期 / Sign in again")
+    with subprocess.Popen(command, cwd=game_dir, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, text=True, errors="replace") as proc:
+        proc.stdin.write(identity["token"] + "\n")
+        proc.stdin.close()
+        if on_started:
+            on_started(proc)
+        else:
+            print("ZGAME_PID " + str(proc.pid), flush=True)
+        for line in proc.stdout:
+            line = safe_line(line, identity["token"])
+            print(line, end="", flush=True)
+            if on_line:
                 on_line(line)
-            return proc.wait()
-    with subprocess.Popen(command, cwd=game_dir) as proc:
-        print("ZGAME_PID " + str(proc.pid), flush=True)
         return proc.wait()
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="本地文件离线启动器")
+    parser = argparse.ArgumentParser(description="ZLauncher Microsoft Preview")
     sub = parser.add_subparsers(dest="action", required=True)
     scan = sub.add_parser("list")
     scan.add_argument("directory")
@@ -297,7 +310,8 @@ def main() -> int:
             return 0
         return launch(Path(args.directory), args.version, args.username, args.memory_mb,
                       args.width, args.height,
-                      Path(args.game_directory) if args.game_directory else None, args.lan, args.lan_helper)
+                      Path(args.game_directory) if args.game_directory else None, args.lan, args.lan_helper,
+                      identity=json.loads(sys.stdin.readline().lstrip("\ufeff")))
     except (LaunchError, OSError, ValueError, KeyError) as exc:
         print(f"启动失败：{exc}", file=sys.stderr)
         return 1

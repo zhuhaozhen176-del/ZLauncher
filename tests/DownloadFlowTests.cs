@@ -11,8 +11,9 @@ internal sealed partial class MainForm {
  foreach(var agree in new[]{false,true}){
    using(var timer=new Timer{Interval=60}){
      timer.Tick+=delegate{
-       foreach(Form dialog in Application.OpenForms)if(dialog.Text=="用户协议"){
+       foreach(Form dialog in Application.OpenForms)if(dialog.Text=="ZLauncher 1.7.0 · 测试版使用告知"){
          timer.Stop();
+         if(!Array.Exists(dialog.Controls.Find("notice",true), c=>c.Text.Contains("403"))) throw new Exception("Missing login notice");
          foreach(Control control in dialog.Controls)if(control.Text==(agree?"同意":"拒绝")){
            ((Button)control).PerformClick();return;
          }
@@ -20,7 +21,7 @@ internal sealed partial class MainForm {
      };
      timer.Start();
      if(FirstRun.Accept(Environment.CurrentDirectory)!=agree)throw new Exception("Consent state");
-     if(File.Exists("agreement-preview-v1.accepted")!=agree)throw new Exception("Consent persistence");
+     if(File.Exists("agreement-preview-v2.accepted")!=agree)throw new Exception("Consent persistence");
    }
  }
  if(!FirstRun.Accept(Environment.CurrentDirectory))throw new Exception("Consent missing");
