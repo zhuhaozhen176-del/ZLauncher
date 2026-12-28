@@ -27,6 +27,7 @@ with tempfile.TemporaryDirectory() as t:
     launcher.minecraft_launcher_lib.natives.extract_natives=lambda *a:None
     launcher.verify_local_files=lambda *a:None
     launcher.subprocess.Popen=MagicMock()
+    launcher.os.environ["ZLAUNCHER_CURSEFORGE_API_KEY"] = "test-key"
     for v in ('1.17.1','1.18.2','1.19.4','1.20.1','1.21.1','26.3'):
         d=root/'versions'/v
         d.mkdir(exist_ok=True)
@@ -34,6 +35,7 @@ with tempfile.TemporaryDirectory() as t:
         try:
             launcher.launch(root,v,'Test',4096,identity=dict(name='Test',uuid='0'*32,xuid='',token='fixture',expires=9999999999),game_directory=game,lan='192.168.1.2:50123')
             assert v!='1.17.1'
+            assert "ZLAUNCHER_CURSEFORGE_API_KEY" not in launcher.subprocess.Popen.call_args.kwargs["env"]
             args=launcher.subprocess.Popen.call_args.args[0]
             assert args[args.index("Z_AUTH_PIPE")+1:]==(['--server','192.168.1.2','--port','50123'] if v in ('1.18.2','1.19.4') else ['--quickPlayMultiplayer','192.168.1.2:50123'])
         except ValueError:

@@ -37,7 +37,7 @@ MAX_EXTERNAL_LIST_BYTES = 2 * 1024 * 1024
 CURSEFORGE_CDN_HOSTS = {"edge.forgecdn.net", "mediafilez.forgecdn.net", "mediafiles.forgecdn.net"}
 CURSEFORGE_PAGE = re.compile(
     r"https://www\.curseforge\.com/minecraft/(?:mc-mods|texture-packs|data-packs)/"
-    r"[a-z0-9-]+/download/([1-9][0-9]{0,11})/?$", re.IGNORECASE)
+    r"(?P<slug>[a-z0-9-]+)/(?:download|files)/(?P<id>[1-9][0-9]{0,11})/?$", re.ASCII | re.IGNORECASE)
 
 
 class HashMismatchError(ValueError):
@@ -86,6 +86,8 @@ class RestrictedRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def validate_curseforge_cdn_url(value: str) -> str:
+    if not isinstance(value, str) or re.search(r"[\x00-\x20\x7f\\#@]", value):
+        raise ValueError("CurseForge 下载地址不安全")
     parsed = urllib.parse.urlsplit(value)
     if (parsed.scheme != "https" or parsed.username or parsed.password or
             parsed.port not in (None, 443) or (parsed.hostname or "").lower() not in CURSEFORGE_CDN_HOSTS or
@@ -97,6 +99,7 @@ def validate_curseforge_cdn_url(value: str) -> str:
 class CurseForgeRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, request, fp, code, msg, headers, newurl):
         validate_curseforge_cdn_url(newurl)
+        verify_public_host(newurl)
         count = getattr(request, "_z_redirect_count", 0) + 1
         if count > 5:
             raise ValueError("CurseForge 下载重定向次数过多")
@@ -287,36 +290,107 @@ def external_curseforge_files(game: Path) -> list[tuple[Path, str]]:
         relative = safe_relative(filename)
         if len(relative.parts) != 1 or relative.suffix.lower() not in (".jar", ".zip"):
             raise ValueError("额外模组文件名无效：" + filename)
-        if not isinstance(page, str) or not (match := CURSEFORGE_PAGE.fullmatch(page)):
+        if not isinstance(page, str) or not CURSEFORGE_PAGE.fullmatch(page):
             raise ValueError("额外模组不是受支持的 CurseForge 文件页：" + str(page))
         target = Path(folder) / relative
         if str(target).lower() in seen:
             raise ValueError("额外模组清单含有重复文件：" + str(target))
         seen.add(str(target).lower())
-        file_id = int(match.group(1))
-        url = (f"https://edge.forgecdn.net/files/{file_id // 1000}/{file_id % 1000}/"
-               + urllib.parse.quote(filename, safe=""))
-        result.append((target, validate_curseforge_cdn_url(url)))
+        existing = game / target
+        if existing.exists():
+            if not zipfile.is_zipfile(existing):
+                raise ValueError("整合包中已有损坏的文件：" + str(target))
+            continue
+        result.append((target, page))
     return result
 
 
-def download_curseforge_file(relative: Path, url: str, game: Path, opener,
-                             api_key: str = "", retry_delay: float = 1.0) -> int:
+class NoApiRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, request, fp, code, msg, headers, newurl):
+        raise ValueError("拒绝 CurseForge API 重定向")
+
+
+def curseforge_metadata(opener, key, ids, *, files):
+    # Neither the endpoint nor the request headers come from the pack.
+    endpoint, field = ("mods/files", "fileIds") if files else ("mods", "modIds")
+    url = "https://api.curseforge.com/v1/" + endpoint
+    body = json.dumps({field: sorted(set(ids))}).encode()
+    for attempt in range(1, DOWNLOAD_ATTEMPTS + 1):
+        try:
+            verify_public_host(url)
+            request = urllib.request.Request(url, data=body, headers={
+                "Content-Type": "application/json", "Accept": "application/json",
+                "User-Agent": "ZLauncher/1.7.1"})
+            request.add_unredirected_header("x-api-key", key)
+            with opener.open(request, timeout=30) as response:
+                if response.url != url or response.status != 200:
+                    raise ValueError
+                raw = response.read(MAX_INDEX + 1)
+            if len(raw) > MAX_INDEX:
+                raise ValueError
+            data = json.loads(raw)["data"]
+            if not isinstance(data, list) or len(data) > len(ids):
+                raise ValueError
+            records = {}
+            for record in data:
+                ident = record["id"]
+                if type(ident) is not int or ident not in ids or ident in records:
+                    raise ValueError
+                records[ident] = record
+            return records
+        except Exception as error:
+            if attempt == DOWNLOAD_ATTEMPTS or not retryable_download_error(error):
+                status = f" (HTTP {error.code})" if isinstance(error, urllib.error.HTTPError) else ""
+                raise RuntimeError("CurseForge 官方 API 查询失败" + status +
+                                   "，未获取下载许可。请检查网络和应用授权。") from None
+        time.sleep(attempt)
+
+
+def resolve_curseforge_files(external):
+    key = os.environ.get("ZLAUNCHER_CURSEFORGE_API_KEY", "").strip()
+    if not re.fullmatch(r"[!-~]+", key):
+        raise RuntimeError("未配置有效的 CurseForge 开发者密钥，无法自动补齐文件。请使用已包含所需文件的整合包。")
+    api = urllib.request.build_opener(NoApiRedirect())
+    resolved = []
+    for offset in range(0, len(external), 40):
+        batch = external[offset:offset + 40]
+        pages = [CURSEFORGE_PAGE.fullmatch(page) for _, page in batch]
+        ids = [int(match["id"]) for match in pages]
+        files = curseforge_metadata(api, key, ids, files=True)
+        mods = {item.get("modId") for item in files.values()
+                if type(item.get("modId")) is int and item["modId"] > 0}
+        projects = curseforge_metadata(api, key, mods, files=False) if mods else {}
+        for (relative, page), match, ident in zip(batch, pages, ids):
+            item = files.get(ident, {})
+            mod_id = item.get("modId")
+            project = projects.get(mod_id, {}) if type(mod_id) is int else {}
+            if (project.get("gameId") != 432 or item.get("gameId") != 432 or
+                    project.get("slug") != match["slug"].lower() or item.get("fileName") != relative.name or
+                    project.get("isAvailable") is not True or item.get("isAvailable") is not True or
+                    project.get("allowModDistribution") is not True or not item.get("downloadUrl")):
+                raise RuntimeError(f"无法确认 {relative} 的文件信息或第三方分发许可，已停止自动下载。请查看官方页面：{page}")
+            size = item.get("fileLength")
+            hashes = item.get("hashes")
+            sha1 = next((h.get("value") for h in hashes if isinstance(h, dict) and h.get("algo") == 1),
+                        None) if isinstance(hashes, list) else None
+            if (type(size) is not int or not 0 < size <= MAX_FILE_BYTES or
+                    not isinstance(sha1, str) or not re.fullmatch("[0-9a-fA-F]{40}", sha1)):
+                raise RuntimeError(f"CurseForge 文件大小或校验信息无效：{relative}")
+            resolved.append((relative, validate_curseforge_cdn_url(item["downloadUrl"]), size, sha1.lower()))
+    return resolved
+
+
+def download_curseforge_file(relative: Path, url: str, size: int, sha1: str, game: Path, opener,
+                             retry_delay: float = 1.0) -> int:
     validate_curseforge_cdn_url(url)
     target = game / relative
-    if target.exists():
-        # A pack may already contain the file in its standard mrpack manifest.
-        if not zipfile.is_zipfile(target):
-            raise ValueError("整合包中已有损坏的文件：" + str(relative))
-        return 0
     target.parent.mkdir(parents=True, exist_ok=True)
     for attempt in range(1, DOWNLOAD_ATTEMPTS + 1):
         temporary = target.with_name(target.name + ".part")
         try:
             verify_public_host(url)
-            headers = {"User-Agent": "ZLauncher/0.7.4"}
-            if api_key:
-                headers["x-api-key"] = api_key
+            headers = {"User-Agent": "ZLauncher/1.7.1"}
+            digest = hashlib.sha1()
             if attempt > 1:
                 headers.update({"Cache-Control": "no-cache", "Pragma": "no-cache"})
             with opener.open(urllib.request.Request(url, headers=headers), timeout=30) as response, temporary.open("wb") as output:
@@ -325,10 +399,13 @@ def download_curseforge_file(relative: Path, url: str, game: Path, opener,
                 count = 0
                 while chunk := response.read(1024 * 1024):
                     count += len(chunk)
-                    if count > MAX_FILE_BYTES:
-                        raise ValueError("CurseForge 文件超过 2 GB 安全上限")
+                    if count > size:
+                        raise HashMismatchError("文件超过官方声明大小")
+                    digest.update(chunk)
                     output.write(chunk)
-            if not count or not zipfile.is_zipfile(temporary):
+            if count != size or digest.hexdigest() != sha1:
+                raise HashMismatchError("文件与官方校验信息不符")
+            if not zipfile.is_zipfile(temporary):
                 raise ValueError("下载结果不是完整的 JAR/ZIP 文件")
             with zipfile.ZipFile(temporary) as jar:
                 if jar.testzip() is not None:
@@ -337,16 +414,13 @@ def download_curseforge_file(relative: Path, url: str, game: Path, opener,
             return count
         except urllib.error.HTTPError as error:
             temporary.unlink(missing_ok=True)
-            if error.code in (401, 403):
-                raise RuntimeError(
-                    f"CurseForge 拒绝下载 {relative}（HTTP {error.code}）。"
-                    "此文件需要 CurseForge 官方 API Key；可设置 ZLAUNCHER_CURSEFORGE_API_KEY 后重试导入。") from error
             if attempt == DOWNLOAD_ATTEMPTS or not retryable_download_error(error):
-                raise RuntimeError(f"CurseForge 下载 {relative} 失败：HTTP {error.code}") from error
+                raise RuntimeError(f"CurseForge 下载 {relative} 失败：HTTP {error.code}") from None
         except Exception as error:
             temporary.unlink(missing_ok=True)
             if attempt == DOWNLOAD_ATTEMPTS or not retryable_download_error(error):
-                raise RuntimeError(f"CurseForge 下载 {relative} 失败：{error}") from error
+                reason = "文件校验失败" if isinstance(error, HashMismatchError) else "连接中断、地址无效或文件异常"
+                raise RuntimeError(f"CurseForge 下载 {relative} 失败：{reason}") from None
         time.sleep(retry_delay * attempt)
     raise RuntimeError("CurseForge 下载失败：" + str(relative))
 
@@ -425,10 +499,12 @@ def install(archive_path: Path, parent: Path) -> dict:
             if external:
                 print(f"整合包另有 {len(external)} 个 CurseForge 文件，正在补齐", flush=True)
                 cf_opener = urllib.request.build_opener(CurseForgeRedirect())
-                api_key = os.environ.get("ZLAUNCHER_CURSEFORGE_API_KEY", "").strip()
-                for number, (relative, url) in enumerate(external, 1):
+                resolved = resolve_curseforge_files(external)
+                if actual_total + sum(entry[2] for entry in resolved) > MAX_TOTAL_BYTES:
+                    raise ValueError("实际下载内容超过 20 GB 安全上限")
+                for number, (relative, url, size, sha1) in enumerate(resolved, 1):
                     print(f"下载 CurseForge 文件 {number}/{len(external)}：{relative}", flush=True)
-                    actual_total += download_curseforge_file(relative, url, game, cf_opener, api_key)
+                    actual_total += download_curseforge_file(relative, url, size, sha1, game, cf_opener)
                     if actual_total > MAX_TOTAL_BYTES:
                         raise ValueError("实际下载内容超过 20 GB 安全上限")
             import minecraft_launcher_lib

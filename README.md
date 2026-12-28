@@ -7,7 +7,9 @@
 >
 > 403 只说明此次请求被拒绝，无法据此判断应用审核结果或玩家的游戏所有权。请保留现有安装，等待项目更新。反馈时请勿附上密码、验证码、完整登录回调地址或令牌。
 
-[下载 1.7.1 Windows x64 预发行版](https://github.com/zhuhaozhen176-del/ZLauncher/releases/download/v1.7.1/ZLauncher-1.7.1-Windows-Microsoft-Preview.exe) · [更新说明](https://github.com/zhuhaozhen176-del/ZLauncher/releases/tag/v1.7.1) · [用户协议与隐私说明](https://github.com/zhuhaozhen176-del/ZLauncher/blob/preview/1.7.1/Agreement.zh-CN.txt)
+**1.7.1 CF.1 · CurseForge 导入修复**　补齐整合包缺失文件时，启动器只向官方 API 发送开发者密钥。无法确认作者允许第三方分发时停止下载。旧版可能向 CDN 发送密钥，请勿在旧版配置密钥。若曾使用密钥补齐文件，建议轮换密钥。本次已通过模拟测试，尚未使用正式密钥联调。
+
+[下载 1.7.1 Windows x64 预发行版](https://github.com/zhuhaozhen176-del/ZLauncher/releases/download/v1.7.1-cf.1/ZLauncher-1.7.1-CurseForge-Fix-Windows.exe) · [更新说明](https://github.com/zhuhaozhen176-del/ZLauncher/releases/tag/v1.7.1-cf.1) · [用户协议与隐私说明](https://github.com/zhuhaozhen176-del/ZLauncher/blob/preview/1.7.1/Agreement.zh-CN.txt)
 
 首次启动分别展示测试公告和用户协议 v1.0。可随时在**设置 → 查看协议**中重新阅读。Bug、改进意见、侵权告知及隐私反馈请发至 [1360292774@qq.com](mailto:1360292774@qq.com)，发送前请先移除敏感信息。
 

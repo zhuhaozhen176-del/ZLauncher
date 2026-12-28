@@ -272,7 +272,9 @@ def launch(root: Path, version: str, username: str, memory_mb: int,
     minecraft_launcher_lib.natives.extract_natives(version, root, natives_dir)
     if identity["expires"] <= time.time():
         raise LaunchError("登录已过期 / Sign in again")
-    with subprocess.Popen(command, cwd=game_dir, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+    # Minecraft and its mods have no use for the importer's developer key.
+    game_env = {k: v for k, v in os.environ.items() if k.upper() != "ZLAUNCHER_CURSEFORGE_API_KEY"}
+    with subprocess.Popen(command, cwd=game_dir, env=game_env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, text=True, errors="replace") as proc:
         proc.stdin.write(identity["token"] + "\n")
         proc.stdin.close()
