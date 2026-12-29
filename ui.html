@@ -57,7 +57,7 @@
     padding:10px 0;background:var(--paper);
   }
   .rail-btn{
-    position:relative;width:56px;height:58px;border:0;background:transparent;
+    position:relative;width:100%;min-width:0;height:58px;border:0;background:transparent;
     cursor:pointer;display:flex;flex-direction:column;align-items:center;
     justify-content:center;gap:4px;color:var(--sub);font-family:var(--sans);
   }
@@ -445,7 +445,8 @@ pre.maint-result{
 .hub progress{margin-top:12px;display:block;width:100%;height:8px;accent-color:var(--blue)}
 #autoWorld{width:20px;height:20px;accent-color:var(--blue)}
 #dlDot{width:7px;height:7px;background:var(--blue);position:absolute;right:10px;top:4px;border-radius:50%}
-.rail{overflow-y:auto}
+.rail{overflow-x:hidden;overflow-y:auto}
+.rail-btn:focus-visible{outline-offset:-2px}
 @media(max-height:680px){.rail-btn{height:52px;flex-shrink:0}.rail-foot{display:none}}
 #upModal{margin:auto;border:1px solid var(--hair);border-radius:18px;padding:26px;width:min(510px,90vw);color:inherit;box-shadow:0 18px 64px #13294829}
 #upModal::backdrop{background:rgba(16,30,50,.36)}
