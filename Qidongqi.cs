@@ -14,8 +14,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using MessageBox = QidongqiPortable.LocalizedMessageBox;
 
-[assembly: System.Reflection.AssemblyVersion("1.7.1.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.7.1.0")]
+[assembly: System.Reflection.AssemblyVersion("1.8.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.8.0.0")]
 namespace QidongqiPortable
 {
     internal sealed class Settings
@@ -544,7 +544,7 @@ namespace QidongqiPortable
 
         public MainForm()
         {
-            Text = "Z启动器 · 正版登录测试版 1.7.1";
+            Text = "Z启动器 · 正版登录测试版 1.8.0";
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             ClientSize = new Size(1110, 700);
             FormBorderStyle = FormBorderStyle.FixedSingle;
@@ -685,6 +685,7 @@ namespace QidongqiPortable
             versionBox.SelectedIndexChanged += delegate { if (!loadingProfile) { activeGameDir = null; selectedProfile = null; UpdateGamePickerText(); } UpdateJavaLabel(); RefreshAllContent(); };
             FormClosing += delegate(object sender, FormClosingEventArgs e)
             {
+                if(applyingUpdate){e.Cancel=true;return;}
                 if (installingGamePackage)
                 {
                     e.Cancel = true;
@@ -1273,7 +1274,7 @@ namespace QidongqiPortable
             heading.Size = new Size(790, 36);
             tab.Controls.Add(heading);
             tab.Controls.Add(Label("版本信息", 36, 92, 780));
-            var version = Label("Z启动器 · 正版登录测试版 1.7.1", 36, 126, 790);
+            var version = Label("Z启动器 · 正版登录测试版 1.8.0", 36, 126, 790);
             version.Font = new Font("Microsoft YaHei UI", 11F, FontStyle.Bold);
             version.ForeColor = Ink;
             version.Size = new Size(790, 32);

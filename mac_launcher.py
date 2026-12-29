@@ -135,6 +135,8 @@ class Session(Rooms):
         self.busy = False
         self.action = ""
         self.progress = None
+        self.update_cancel = None
+        self.applying_update = False
         self.lock = threading.RLock()
         self.scan()
 
@@ -373,10 +375,54 @@ class Session(Rooms):
                 self.signing_in = False
                 self.push()
 
+    def update_command(self, m):
+        import updater, webbrowser, os
+        op = m["op"]
+        if op == "history":
+            webbrowser.open(updater.RELEASES)
+            return
+        if op == "cancel":
+            if self.update_cancel:
+                self.update_cancel.set()
+            return
+        def emit(event):
+            if event["state"] == "exit":
+                self.applying_update = False
+                self.window.destroy()
+                return
+            self.window.evaluate_js("window.__update("+json.dumps(event)+")")
+        if self.update_cancel:
+            emit(dict(state="busy"))
+            return
+        if op=="install" and (self.running or self.busy or self.background or self.world_busy or self.signing_in):
+            emit(dict(state="defer"))
+            return
+        self.applying_update = op=="install"
+        cancel = self.update_cancel = threading.Event()
+        def work():
+            events = []
+            def forward(e):
+                if e["state"]=="progress" or (op=="start" and e["state"]=="prefs"):
+                    emit(e)
+                else:
+                    events.append(e)
+            try:
+                updater.run(self.home/".updates", m, forward, os.getpid(), sys.executable, cancel)
+            except Exception:
+                events.append(dict(state="idle" if op=="start" or cancel.is_set() else "error"))
+            self.update_cancel = None
+            self.applying_update = False
+            emit(events[-1] if events else dict(state="idle"))
+        threading.Thread(target=work,daemon=True).start()
+
     def dispatch(self, m):
         cmd = m["cmd"]
         c = self.cfg
         with self.lock:
+            if self.applying_update:
+                return
+            if cmd=="launcherUpdate":
+                return self.update_command(m)
             if cmd == "agreement":
                 from PyObjCTools.AppHelper import callAfter
                 callAfter(show_agreement, c["lang"]=="en", False)
@@ -587,6 +633,8 @@ if __name__ == "__main__":
         assert get_user_agent() and webview.FileDialog.FOLDER
         with tempfile.TemporaryDirectory() as d:
             session = Session(Path(d))
+            import nacl.signing, updater
+            nacl.signing.VerifyKey(bytes.fromhex(updater.PUBLIC_KEY))
             assert "pywebviewready" in page() and session.state()["versions"] == []
             assert mc.runtime.get_executable_path("java-runtime-gamma", d) is None
         sys.exit(0)
@@ -599,7 +647,7 @@ if __name__ == "__main__":
                                           js_api=Bridge(session), width=1220, height=760,
                                           min_size=(960, 600))
     def can_close():
-        if session.background or session.world_busy:
+        if session.applying_update or session.background or session.world_busy:
             session.notify("请等待存档操作完成或取消后台下载 / Finish saving or cancel background downloads")
             return False
         return True

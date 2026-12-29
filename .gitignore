@@ -1,4 +1,6 @@
 payload/
+.updates/
+*.dpapi
 .webview2/
 game/
 game-library/
@@ -20,5 +22,6 @@ __pycache__/
 *.key
 *.user
 *.json
+!update-index.json
 !*.example.json
 .DS_Store

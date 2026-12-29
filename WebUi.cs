@@ -136,6 +136,7 @@ namespace QidongqiPortable
             if (message == null) return;
             // Return from WebView2 before opening a native modal dialog.
             var cmd = ArgString(message, "cmd");
+            if(applyingUpdate) return;
             if (cmd == "officialDownload" || cmd == "createInstance" || cmd == "world")
             {
                 await Task.Yield();
@@ -152,6 +153,7 @@ namespace QidongqiPortable
                         PushState(true);
                         if(!checkedAccount) { checkedAccount=true; await AccountAction("restore"); }
                         break;
+                    case "launcherUpdate": await UpdateCommand(message); break;
                     case "agreement":
                         await Task.Yield();
                         if(!IsDisposed && Enabled) FirstRun.ShowAgreement(home,this);

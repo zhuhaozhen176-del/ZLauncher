@@ -320,7 +320,7 @@ def curseforge_metadata(opener, key, ids, *, files):
             verify_public_host(url)
             request = urllib.request.Request(url, data=body, headers={
                 "Content-Type": "application/json", "Accept": "application/json",
-                "User-Agent": "ZLauncher/1.7.1"})
+                "User-Agent": "ZLauncher/1.8.0"})
             request.add_unredirected_header("x-api-key", key)
             with opener.open(request, timeout=30) as response:
                 if response.url != url or response.status != 200:
@@ -389,7 +389,7 @@ def download_curseforge_file(relative: Path, url: str, size: int, sha1: str, gam
         temporary = target.with_name(target.name + ".part")
         try:
             verify_public_host(url)
-            headers = {"User-Agent": "ZLauncher/1.7.1"}
+            headers = {"User-Agent": "ZLauncher/1.8.0"}
             digest = hashlib.sha1()
             if attempt > 1:
                 headers.update({"Cache-Control": "no-cache", "Pragma": "no-cache"})
