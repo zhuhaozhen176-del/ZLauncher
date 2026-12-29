@@ -1,11 +1,14 @@
 # ZLauncher
 
-## 1.7.1 Microsoft sign-in preview · User notice
+## 1.8.0 · Launcher update preview
 
-> [!IMPORTANT]
-> **Game launch is currently blocked in this preview.** In a Windows test, the browser returned to ZLauncher after Microsoft sign-in. Minecraft services then returned HTTP 403 before Java Edition ownership could be verified. Both single-player and LAN play require verification. Sign-in on macOS has not been tested on hardware.
->
-> This response alone tells us neither the status of the application review nor whether the player owns the game. Keep your existing installation and wait for an update. Never share passwords, verification codes, full callback URLs or tokens in issue reports.
+[Windows x64 installer](https://github.com/zhuhaozhen176-del/ZLauncher/releases/download/v1.8.0-preview.1/ZLauncher-win-x64.exe) · [Release notes and available platforms](https://github.com/zhuhaozhen176-del/ZLauncher/releases/tag/v1.8.0-preview.1) · [Source](https://github.com/zhuhaozhen176-del/ZLauncher/tree/preview/1.8.0)
+
+Install manually once. Startup checks GitHub for stable releases by default. Disable checks, include previews or pre-download in Settings. Installation requires confirmation and a matching signed manifest and SHA-256 digest. Checks contact GitHub without sending game paths or player accounts.
+
+> The last Windows sign-in test received Minecraft HTTP 403. Sign-in after review is unconfirmed. Game launch requires ownership verification. Keep your previous installation and saves.
+
+[Publishing signed updates](UPDATES.md)
 
 **1.7.1 CF.1 · CurseForge import fix** — When fetching missing pack files, ZLauncher sends the developer key only to the official API. Downloads stop if third-party distribution permission cannot be confirmed. Older builds could send keys to the CDN. Do not configure a key on older builds. Rotate any key used to fetch missing files with them. Tests used simulated responses. Live API verification is pending.
 

@@ -1,11 +1,14 @@
 # Z 启动器 · ZLauncher
 
-## 1.7.1 正版登录测试版 · 用户告知
+## 1.8.0 · 启动器更新预览版
 
-> [!IMPORTANT]
-> **当前无法通过测试版启动游戏。** Windows 实测中，微软网页登录已返回 Z 启动器，随后 Minecraft 游戏服务返回 HTTP 403，未能验证 Java 版游戏权益。单人和局域网游戏均需通过验证。Mac 登录尚未实机验证。
->
-> 403 只说明此次请求被拒绝，无法据此判断应用审核结果或玩家的游戏所有权。请保留现有安装，等待项目更新。反馈时请勿附上密码、验证码、完整登录回调地址或令牌。
+[Windows x64 安装包](https://github.com/zhuhaozhen176-del/ZLauncher/releases/download/v1.8.0-preview.1/ZLauncher-win-x64.exe) · [发布说明及可用平台](https://github.com/zhuhaozhen176-del/ZLauncher/releases/tag/v1.8.0-preview.1) · [源代码](https://github.com/zhuhaozhen176-del/ZLauncher/tree/preview/1.8.0)
+
+旧版用户需手动安装一次。此后启动时默认向 GitHub 检查正式版，可在设置中关闭检查、选择接收测试版或预下载。安装需要确认。仅接受适配系统、通过签名与 SHA-256 校验的更新。检查会向 GitHub 发起网络请求，不提交玩家账号或游戏目录。
+
+> 上次 Windows 登录测试收到 Minecraft HTTP 403。尚未确认审核后的登录结果，无法验证游戏权益时不能进入游戏。请保留原安装和存档。
+
+[更新发布说明](UPDATES.md)
 
 **1.7.1 CF.1 · CurseForge 导入修复**　补齐整合包缺失文件时，启动器只向官方 API 发送开发者密钥。无法确认作者允许第三方分发时停止下载。旧版可能向 CDN 发送密钥，请勿在旧版配置密钥。若曾使用密钥补齐文件，建议轮换密钥。本次已通过模拟测试，尚未使用正式密钥联调。
 
