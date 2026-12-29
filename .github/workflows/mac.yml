@@ -33,7 +33,7 @@ jobs:
           python WorldTests.py
           python MacTests.py
           python -c "import subprocess, sys; subprocess.run([sys.executable, 'MacLayoutTests.py'], check=True, timeout=60)"
-          python -m PyInstaller --noconfirm --windowed --onedir --name ZLauncher --osx-bundle-identifier com.zlauncher.preview --icon ZLauncher.png --add-data 'ui.html:.' --add-data 'Agreement.zh-CN.txt:.' --add-data 'Agreement.en.txt:.' --add-data 'ZAccountBootstrap.jar:.' --collect-all keyring --hidden-import PyObjCTools.AppHelper --hidden-import webview.platforms.cocoa --collect-data minecraft_launcher_lib --collect-data webview mac_launcher.py
+          python -m PyInstaller --noconfirm --windowed --onedir --name ZLauncher --osx-bundle-identifier com.zlauncher.preview --icon ZLauncher.png --add-data 'ui.html:.' --add-data 'Agreement.zh-CN.txt:.' --add-data 'Agreement.en.txt:.' --add-data 'ZAccountBootstrap.jar:.' --collect-all keyring --hidden-import _cffi_backend --hidden-import nacl._sodium --hidden-import PyObjCTools.AppHelper --hidden-import webview.platforms.cocoa --collect-data minecraft_launcher_lib --collect-data webview mac_launcher.py
           plist=dist/ZLauncher.app/Contents/Info.plist
           plutil -replace CFBundleShortVersionString -string 1.8.0 "$plist"
           plutil -replace CFBundleVersion -string 1.8.0 "$plist"
