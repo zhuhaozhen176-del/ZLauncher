@@ -1,0 +1,15 @@
+[
+  {
+    "prerelease": true,
+    "tag_name": "v1.8.0-preview.1",
+    "draft": false,
+    "assets": [
+      {
+        "name": "update-win-x64.json"
+      },
+      {
+        "name": "ZLauncher-win-x64.exe"
+      }
+    ]
+  }
+]
